@@ -1,31 +1,22 @@
 {
-  "name": "whiskeysmokkun",
-  "version": "0.1.0",
+  "name": "viskimen",
   "private": true,
+  "version": "1.0.0",
+  "type": "module",
   "scripts": {
-    "dev": "next dev --turbopack --hostname 0.0.0.0 --port 3000",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start --hostname 0.0.0.0 --port 3000",
-    "lint": "eslint",
-    "migrate": "node scripts/migrate.mjs"
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5173"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.6.1",
-    "next": "15.5.29",
-    "pg": "^8.23.1",
-    "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/pg": "^8.23.1",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "15.5.29",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "~5.8.0",
+    "vite": "^6.3.0"
   }
 }

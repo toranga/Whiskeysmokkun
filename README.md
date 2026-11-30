@@ -1,53 +1,34 @@
 # Viskímenn
 
-Einföld **vefsíða** fyrir jólasmökkun á viskí — farsímafyrst. Blindar umferðir, athugasemdir félaga, afhjúpun flösku og innsigluð stigatafla.
+Einföld **kyrrstæð vefsíða** fyrir jólasmökkun með vinum — farsímafyrst, engin innskráning, enginn API.
 
-Kóðinn býr á GitHub. Þetta er **ekki** Cursor publish-app; keyrðu sem venjulegan Node-vef svo allir símar deili sömu gögnum.
+Opnaðu síðuna, veldu nafnið þitt, sendu getgátur. Undir **Stjórna** seturðu flöskuna og afhjúpar.
 
-## Af hverju ekki GitHub Pages eitt og sér?
-
-GitHub Pages hýsir aðeins kyrrstætt HTML. Smökkunin þarf sameiginlegan bakenda (innskráning, umferðir, afhjúpun). Notaðu LAN á kvöldinu eða tengdu þetta repo við ókeypis Node-hýsingu.
-
-## Keyrsla (local / LAN fyrir síma)
+## Keyrsla
 
 ```bash
 npm install
-BOOTSTRAP_SECRET='veldu-lykil-a.m.k.-16-stafi' SESSION_SECRET='annar-lykill-a.m.k.-16' env -u DATABASE_URL npm run dev
+npm run dev
 ```
 
-Á smökkunarkvöldi (sama Wi‑Fi):
+## GitHub Pages
+
+Eftir merge í `main` (eða handvirkt):
 
 ```bash
-BOOTSTRAP_SECRET='...' SESSION_SECRET='...' env -u DATABASE_URL npm run build
-BOOTSTRAP_SECRET='...' SESSION_SECRET='...' env -u DATABASE_URL npm start -- --hostname 0.0.0.0 --port 3000
+npm run build
 ```
 
-Finndu LAN-IP tölvunnar (t.d. `192.168.1.20`) — gestir opna `http://192.168.1.20:3000` í símanum.
+`dist/` fer á Pages. Workflow í `.github/workflows/pages.yml` birtir sjálfkrafa frá `main`.
 
-## Fyrsta uppsetning
+Síðan: `https://<user>.github.io/Whiskeysmokkun/`
 
-1. Opnaðu síðuna
-2. Sláðu inn `BOOTSTRAP_SECRET`
-3. Stofnaðu gestgjafa (notandanafn + aðgangskóði)
+## Fyrir 16 vini
 
-## Flæði gestgjafa
+- Gögnin eru í **localStorage á hverjum síma**
+- Best: einn sími/tafla gengur á milli, eða allir nota sama tæki
+- Annars: **Flytja út / Flytja inn** JSON til að samstilla
 
-1. Stofna gesti → afrita kóða
-2. Stofna umferð með raunverulegri flösku
-3. Opna afhjúpunartengil (innskráð(ur) gestgjafi)
-4. Afhjúpa stigatöflu í lokin
+## Stig (10 / umferð)
 
-## Stigagjöf (10 / umferð)
-
-- Destillerí: 5  
-- Aldur: 0–3  
-- Styrkur: 0–2  
-- Bragðnótur: óstiggefnar
-
-## Hýsing frá GitHub
-
-Tengdu þetta repo við Render, Railway, Fly.io o.s.frv. Settu env:
-
-- `SESSION_SECRET` (≥16)
-- `BOOTSTRAP_SECRET` (≥16)
-- `DATABASE_URL` (Postgres) — annars PGlite (tapast við restart)
+Destillerí 5 · Aldur 0–3 · Styrkur 0–2 · bragðnótur óstiggefnar

@@ -15,7 +15,4 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: env -u DATABASE_URL npm run build
-        env:
-          SESSION_SECRET: ci-session-secret-16chars
-          BOOTSTRAP_SECRET: ci-bootstrap-secret-16
+      - run: npm run build
