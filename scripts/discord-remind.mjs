@@ -166,20 +166,30 @@ function mergeGuildMembers(night, guildMembers) {
     const user = row.user;
     if (!user || user.bot) continue;
     const discordId = String(user.id);
-    const name = (user.global_name || user.username || "Discord").trim();
+    // Use Discord username for DagatalsMeðlimur / roster labels
+    const name = (user.username || user.global_name || "Discord").trim();
     const existing = members.find((m) => m.discordId === discordId);
     if (existing) {
+      if (existing.name !== name && !existing.isSuperuser) {
+        existing.name = name;
+      }
       linked += 1;
       continue;
     }
+    const names = new Set(
+      [user.username, user.global_name]
+        .filter(Boolean)
+        .map((s) => String(s).toLowerCase()),
+    );
     const byName = members.find(
       (m) =>
         !m.discordId &&
         !m.isSuperuser &&
-        m.name.toLowerCase() === name.toLowerCase(),
+        names.has(m.name.toLowerCase()),
     );
     if (byName) {
       byName.discordId = discordId;
+      byName.name = name;
       linked += 1;
       continue;
     }

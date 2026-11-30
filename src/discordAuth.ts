@@ -146,34 +146,52 @@ export async function tryCompleteDiscordLogin(
 
   if (!identity) return null;
 
+  // DagatalsMeðlimur / member list show Member.name — prefer Discord username.
+  const displayName = (identity.username || identity.globalName).trim();
+
   const night = bundle.nights[nightId];
   let member = night.members.find((m) => m.discordId === identity!.id);
 
   if (!member) {
+    const names = new Set(
+      [identity.username, identity.globalName]
+        .filter(Boolean)
+        .map((s) => s.toLowerCase()),
+    );
     member = night.members.find(
-      (m) =>
-        !m.isSuperuser &&
-        m.name.toLowerCase() === identity!.globalName.toLowerCase(),
+      (m) => !m.isSuperuser && names.has(m.name.toLowerCase()),
     );
   }
 
   if (member) {
-    if (member.discordId !== identity.id) {
+    const needsId = member.discordId !== identity.id;
+    const needsName = member.name !== displayName;
+    if (needsId || needsName) {
       const next = updateNight(bundle, nightId, (n) => ({
         ...n,
         members: n.members.map((m) =>
-          m.id === member!.id ? { ...m, discordId: identity!.id } : m,
+          m.id === member!.id
+            ? {
+                ...m,
+                discordId: identity!.id,
+                name: displayName,
+              }
+            : m,
         ),
       }));
       await onSave(next);
-      member = { ...member, discordId: identity.id };
+      member = {
+        ...member,
+        discordId: identity.id,
+        name: displayName,
+      };
     }
     return member;
   }
 
   const created: Member = {
     id: newId(),
-    name: identity.globalName,
+    name: displayName,
     password: generatePassword(),
     isSuperuser: false,
     discordId: identity.id,
