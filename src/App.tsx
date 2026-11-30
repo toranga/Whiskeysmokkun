@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
+import {
+  LIVE_DATES,
+  LIVE_HOST_PASSWORD,
+  PRUFA_HOST_NAME,
+  PRUFA_HOST_PASSWORD,
+} from "./constants";
 import { generatePassword, newId } from "./passwords";
 import { scoreReview } from "./scoring";
 import {
@@ -148,11 +153,15 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
               onClick={async () => {
                 const host = {
                   id: newId(),
-                  name: name.trim() || "Stjóri",
+                  name:
+                    name.trim() ||
+                    (night.id === "prufa" ? PRUFA_HOST_NAME : "Stjóri"),
                   password:
                     night.id === "live"
                       ? LIVE_HOST_PASSWORD
-                      : password.trim() || generatePassword(),
+                      : night.id === "prufa"
+                        ? PRUFA_HOST_PASSWORD
+                        : password.trim() || generatePassword(),
                   isSuperuser: true,
                 };
                 const next = updateNight(bundle, night.id, (n) => ({
@@ -598,9 +607,13 @@ function Stjorna({
     if (night.members.some((m) => m.isSuperuser)) return;
     const host: Member = {
       id: newId(),
-      name: "Stjóri",
+      name: night.id === "prufa" ? PRUFA_HOST_NAME : "Stjóri",
       password:
-        night.id === "live" ? LIVE_HOST_PASSWORD : generatePassword(),
+        night.id === "live"
+          ? LIVE_HOST_PASSWORD
+          : night.id === "prufa"
+            ? PRUFA_HOST_PASSWORD
+            : generatePassword(),
       isSuperuser: true,
     };
     await onSave(

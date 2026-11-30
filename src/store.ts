@@ -3,7 +3,7 @@ import { CHANNEL_NAME, SESSION_KEY, STORAGE_KEY } from "./constants";
 import {
   createDefaultBundle,
   emptyLiveNight,
-  ensureLiveHost,
+  ensureHosts,
   seedPrufaNight,
 } from "./seed";
 import type { Bundle, Night, NightId, Session } from "./types";
@@ -25,14 +25,14 @@ function getSupabase(): SupabaseClient | null {
 function readLocal(): Bundle {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return ensureLiveHost(createDefaultBundle());
+    if (!raw) return ensureHosts(createDefaultBundle());
     const parsed = JSON.parse(raw) as Bundle;
     if (parsed?.version !== 1 || !parsed.nights?.prufa || !parsed.nights?.live) {
-      return ensureLiveHost(createDefaultBundle());
+      return ensureHosts(createDefaultBundle());
     }
-    return ensureLiveHost(parsed);
+    return ensureHosts(parsed);
   } catch {
-    return ensureLiveHost(createDefaultBundle());
+    return ensureHosts(createDefaultBundle());
   }
 }
 
@@ -65,7 +65,7 @@ export type StoreApi = {
 
 export function createStore(): StoreApi {
   let bundle = readLocal();
-  writeLocal(bundle); // persist live-host password migration
+  writeLocal(bundle); // persist host migrations
   const listeners = new Set<(b: Bundle) => void>();
   const channel =
     typeof BroadcastChannel !== "undefined"
@@ -77,7 +77,7 @@ export function createStore(): StoreApi {
     : "Staðbundið + samstilling milli flipa (bættu við Supabase fyrir síma)";
 
   const emit = (b: Bundle) => {
-    bundle = ensureLiveHost(b);
+    bundle = ensureHosts(b);
     writeLocal(bundle);
     for (const l of listeners) l(bundle);
   };
