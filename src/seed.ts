@@ -1,4 +1,9 @@
-import { LIVE_DATES, PRUFA_DATES } from "./constants";
+import {
+  LIVE_DATES,
+  LIVE_HOST_PASSWORD,
+  PRUFA_DATES,
+  PRUFA_HOST_PASSWORD,
+} from "./constants";
 import { generatePassword, newId } from "./passwords";
 import type { Bundle, DayPour, Member, Night } from "./types";
 
@@ -14,15 +19,51 @@ function emptyDays(dates: readonly number[]): DayPour[] {
   }));
 }
 
+function liveHost(): Member {
+  return {
+    id: newId(),
+    name: "Stjóri",
+    password: LIVE_HOST_PASSWORD,
+    isSuperuser: true,
+  };
+}
+
 export function emptyLiveNight(): Night {
   return {
     id: "live",
-    members: [],
+    members: [liveHost()],
     days: emptyDays(LIVE_DATES),
     reviews: {},
     notesSelfScore: {},
     finaleRevealed: false,
     activeDate: null,
+  };
+}
+
+/** Ensure Live has a host with the live-only password (migrates older data). */
+export function ensureLiveHost(bundle: Bundle): Bundle {
+  const live = bundle.nights.live;
+  const hosts = live.members.filter((m) => m.isSuperuser);
+  if (hosts.length === 0) {
+    return {
+      ...bundle,
+      nights: {
+        ...bundle.nights,
+        live: { ...live, members: [liveHost(), ...live.members] },
+      },
+    };
+  }
+  return {
+    ...bundle,
+    nights: {
+      ...bundle.nights,
+      live: {
+        ...live,
+        members: live.members.map((m) =>
+          m.isSuperuser ? { ...m, password: LIVE_HOST_PASSWORD } : m,
+        ),
+      },
+    },
   };
 }
 
@@ -32,7 +73,7 @@ export function seedPrufaNight(): Night {
     {
       id: hostId,
       name: "Stjóri",
-      password: "eik-glod",
+      password: PRUFA_HOST_PASSWORD,
       isSuperuser: true,
     },
     {
