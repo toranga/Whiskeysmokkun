@@ -2,6 +2,7 @@ import {
   LIVE_DATES,
   LIVE_HOST_PASSWORD,
   PRUFA_DATES,
+  PRUFA_HOST_NAME,
   PRUFA_HOST_PASSWORD,
 } from "./constants";
 import { generatePassword, newId } from "./passwords";
@@ -24,6 +25,15 @@ function liveHost(): Member {
     id: newId(),
     name: "Stjóri",
     password: LIVE_HOST_PASSWORD,
+    isSuperuser: true,
+  };
+}
+
+function prufaHost(): Member {
+  return {
+    id: newId(),
+    name: PRUFA_HOST_NAME,
+    password: PRUFA_HOST_PASSWORD,
     isSuperuser: true,
   };
 }
@@ -67,12 +77,46 @@ export function ensureLiveHost(bundle: Bundle): Bundle {
   };
 }
 
+/** Ensure Prufa host is StjóriTest / eik-glod (migrates older data). */
+export function ensurePrufaHost(bundle: Bundle): Bundle {
+  const prufa = bundle.nights.prufa;
+  const hosts = prufa.members.filter((m) => m.isSuperuser);
+  if (hosts.length === 0) {
+    return {
+      ...bundle,
+      nights: {
+        ...bundle.nights,
+        prufa: { ...prufa, members: [prufaHost(), ...prufa.members] },
+      },
+    };
+  }
+  return {
+    ...bundle,
+    nights: {
+      ...bundle.nights,
+      prufa: {
+        ...prufa,
+        members: prufa.members.map((m) =>
+          m.isSuperuser
+            ? { ...m, name: PRUFA_HOST_NAME, password: PRUFA_HOST_PASSWORD }
+            : m,
+        ),
+      },
+    },
+  };
+}
+
+/** Apply host migrations for both nights. */
+export function ensureHosts(bundle: Bundle): Bundle {
+  return ensurePrufaHost(ensureLiveHost(bundle));
+}
+
 export function seedPrufaNight(): Night {
   const hostId = newId();
   const members: Member[] = [
     {
       id: hostId,
-      name: "Stjóri",
+      name: PRUFA_HOST_NAME,
       password: PRUFA_HOST_PASSWORD,
       isSuperuser: true,
     },
