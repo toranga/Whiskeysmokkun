@@ -109,7 +109,7 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
           <p className="lede">
             {forcedNight === "prufa"
               ? "Prufusíða Viskímanna — æfðu gisk og stjórnun áður en Live byrjar."
-              : "Desemberdagatal Viskímanna — giskaðu á flöskuna í hettuglasi dagsins."}
+              : "Desemberdagatal Viskímanna — giskaðu á flöskuna í Drammglasi dagsins."}
           </p>
           <label>
             Nafn
@@ -349,7 +349,7 @@ function Smakka({
       </div>
 
       {!active ? (
-        <p className="lede">Enginn dagur er opinn enn. Stjóri opnar hettuglös.</p>
+        <p className="lede">Enginn dagur er opinn enn. Stjóri opnar Drammglös.</p>
       ) : (
         <>
           <h2 className="h2">Dagur {active.date}</h2>
@@ -704,7 +704,7 @@ function Stjorna({
         ))}
       </ul>
 
-      <h3>Dagar / hettuglös</h3>
+      <h3>Dagar / Drammglös</h3>
       {night.days.map((day) => (
         <details key={day.date} className="day-edit">
           <summary>
