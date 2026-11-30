@@ -60,6 +60,7 @@ export type StoreApi = {
   setBundle: (bundle: Bundle) => Promise<void>;
   subscribe: (cb: (bundle: Bundle) => void) => () => void;
   usingSupabase: boolean;
+  getSyncNote: () => string;
 };
 
 export function createStore(): StoreApi {
@@ -71,11 +72,18 @@ export function createStore(): StoreApi {
       ? new BroadcastChannel(CHANNEL_NAME)
       : null;
   const sb = getSupabase();
+  let syncNote = sb
+    ? "Tengt Supabase…"
+    : "Staðbundið + samstilling milli flipa (bættu við Supabase fyrir síma)";
 
   const emit = (b: Bundle) => {
-    bundle = b;
-    writeLocal(b);
-    for (const l of listeners) l(b);
+    bundle = ensureLiveHost(b);
+    writeLocal(bundle);
+    for (const l of listeners) l(bundle);
+  };
+
+  const setNote = (note: string) => {
+    syncNote = note;
   };
 
   channel?.addEventListener("message", (ev: MessageEvent<Bundle>) => {
@@ -84,19 +92,33 @@ export function createStore(): StoreApi {
 
   if (sb) {
     void (async () => {
-      const { data } = await sb
+      const { data, error } = await sb
         .from("viskimen_bundle")
         .select("payload")
         .eq("id", "main")
         .maybeSingle();
+      if (error) {
+        setNote(
+          error.code === "PGRST205" || /viskimen_bundle/i.test(error.message)
+            ? "Supabase: keyrðu supabase/schema.sql í SQL Editor"
+            : `Supabase villa: ${error.message}`,
+        );
+        return;
+      }
       if (data?.payload && (data.payload as Bundle).version === 1) {
         emit(data.payload as Bundle);
+        setNote("Tengt Supabase (beinar uppfærslur)");
       } else {
-        await sb.from("viskimen_bundle").upsert({
+        const { error: upErr } = await sb.from("viskimen_bundle").upsert({
           id: "main",
           payload: bundle,
           updated_at: new Date().toISOString(),
         });
+        if (upErr) {
+          setNote(`Supabase villa: ${upErr.message}`);
+          return;
+        }
+        setNote("Tengt Supabase (beinar uppfærslur)");
       }
     })();
 
@@ -119,16 +141,19 @@ export function createStore(): StoreApi {
 
   return {
     usingSupabase: Boolean(sb),
+    getSyncNote: () => syncNote,
     getBundle: () => bundle,
     setBundle: async (next) => {
       emit(next);
       channel?.postMessage(next);
       if (sb) {
-        await sb.from("viskimen_bundle").upsert({
+        const { error } = await sb.from("viskimen_bundle").upsert({
           id: "main",
           payload: next,
           updated_at: new Date().toISOString(),
         });
+        if (error) setNote(`Supabase villa: ${error.message}`);
+        else setNote("Tengt Supabase (beinar uppfærslur)");
       }
     },
     subscribe: (cb) => {
