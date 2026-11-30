@@ -233,11 +233,6 @@ function Shell({
   onLogout?: () => void;
   children: ReactNode;
 }) {
-  const [syncNote, setSyncNote] = useState(() => store.getSyncNote());
-  useEffect(() => {
-    const id = window.setInterval(() => setSyncNote(store.getSyncNote()), 800);
-    return () => window.clearInterval(id);
-  }, []);
   return (
     <div className="app">
       <div className="bg" aria-hidden />
@@ -265,7 +260,6 @@ function Shell({
         </div>
       </header>
       <main>{children}</main>
-      <footer className="foot">{syncNote}</footer>
     </div>
   );
 }
