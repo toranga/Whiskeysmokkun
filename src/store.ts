@@ -73,8 +73,8 @@ export function createStore(): StoreApi {
       : null;
   const sb = getSupabase();
   let syncNote = sb
-    ? "Tengt Supabase…"
-    : "Staðbundið + samstilling milli flipa (bættu við Supabase fyrir síma)";
+    ? ""
+    : "";
 
   const emit = (b: Bundle) => {
     bundle = ensureLiveHost(b);
@@ -107,7 +107,7 @@ export function createStore(): StoreApi {
       }
       if (data?.payload && (data.payload as Bundle).version === 1) {
         emit(data.payload as Bundle);
-        setNote("Tengt Supabase (beinar uppfærslur)");
+        setNote("");
       } else {
         const { error: upErr } = await sb.from("viskimen_bundle").upsert({
           id: "main",
@@ -118,7 +118,7 @@ export function createStore(): StoreApi {
           setNote(`Supabase villa: ${upErr.message}`);
           return;
         }
-        setNote("Tengt Supabase (beinar uppfærslur)");
+        setNote("");
       }
     })();
 
@@ -153,7 +153,7 @@ export function createStore(): StoreApi {
           updated_at: new Date().toISOString(),
         });
         if (error) setNote(`Supabase villa: ${error.message}`);
-        else setNote("Tengt Supabase (beinar uppfærslur)");
+        else setNote("");
       }
     },
     subscribe: (cb) => {

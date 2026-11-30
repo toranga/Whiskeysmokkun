@@ -284,13 +284,6 @@ textarea { min-height: 5.5rem; resize: vertical; }
   width: 1.2rem;
 }
 
-.foot {
-  margin-top: 2rem;
-  font-size: 0.75rem;
-  color: var(--muted);
-  opacity: 0.8;
-}
-
 a { color: var(--amber); }
 
 @keyframes rise {
