@@ -271,6 +271,13 @@ textarea { min-height: 5.5rem; resize: vertical; }
   flex: 1;
   min-width: 0;
 }
+.member-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
 .member-list code {
   display: block;
   margin-top: 0.2rem;

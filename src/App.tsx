@@ -739,6 +739,24 @@ function Stjorna({
     );
   };
 
+  const setSuperuser = async (id: string, isSuperuser: boolean) => {
+    if (!isSuperuser) {
+      const hosts = night.members.filter((m) => m.isSuperuser);
+      if (hosts.length <= 1 && hosts[0]?.id === id) {
+        setNudgeStatus("Verður að vera a.m.k. einn stjóri.");
+        return;
+      }
+    }
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: n.members.map((m) =>
+          m.id === id ? { ...m, isSuperuser } : m,
+        ),
+      })),
+    );
+  };
+
   const setReminders = async (patch: Partial<typeof reminders>) => {
     await onSave(
       updateNight(bundle, night.id, (n) => ({
@@ -835,6 +853,12 @@ function Stjorna({
           Bæta við + lykilorð
         </button>
       </div>
+      <p className="hint">
+        Til að gera Discord-notanda að stjóra: opnaðu Stjórnborð (með
+        lykilorði eða sem stjóri), smelltu <strong>Gerðu að stjóra</strong> við
+        viðkomandi, eða settu Discord ID á núverandi stjóra — þá opnast
+        stjórnborðið við næstu Discord-innskráningu.
+      </p>
       <ul className="member-list">
         {night.members.map((m) => (
           <li key={m.id} className="member-row">
@@ -844,32 +868,49 @@ function Stjorna({
                 {m.isSuperuser ? " (stjóri)" : ""}
               </strong>
               <code>{m.password}</code>
+              <label className="discord-id">
+                Discord ID
+                <input
+                  inputMode="numeric"
+                  placeholder="t.d. 123456789012345678"
+                  defaultValue={m.discordId ?? ""}
+                  key={`${m.id}-${m.discordId ?? ""}`}
+                  onBlur={(e) => {
+                    const next = e.target.value.replace(/\D/g, "");
+                    if (next === (m.discordId ?? "")) return;
+                    void setDiscordId(m.id, next);
+                  }}
+                />
+              </label>
+            </div>
+            <div className="member-actions">
+              {m.isSuperuser ? (
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => void setSuperuser(m.id, false)}
+                >
+                  Fjarlægja stjóra
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => void setSuperuser(m.id, true)}
+                >
+                  Gerðu að stjóra
+                </button>
+              )}
               {!m.isSuperuser && (
-                <label className="discord-id">
-                  Discord ID
-                  <input
-                    inputMode="numeric"
-                    placeholder="t.d. 123456789012345678"
-                    defaultValue={m.discordId ?? ""}
-                    key={`${m.id}-${m.discordId ?? ""}`}
-                    onBlur={(e) => {
-                      const next = e.target.value.replace(/\D/g, "");
-                      if (next === (m.discordId ?? "")) return;
-                      void setDiscordId(m.id, next);
-                    }}
-                  />
-                </label>
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => regenPassword(m.id)}
+                >
+                  Nýtt lykilorð
+                </button>
               )}
             </div>
-            {!m.isSuperuser && (
-              <button
-                type="button"
-                className="linkish"
-                onClick={() => regenPassword(m.id)}
-              >
-                Nýtt lykilorð
-              </button>
-            )}
           </li>
         ))}
       </ul>
