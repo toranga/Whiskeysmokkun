@@ -2,24 +2,31 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
+type GlobalDb = {
+  __whiskey_pg_pool?: pg.Pool;
+  __whiskey_pglite?: Promise<PGlite>;
+  __whiskey_db_ready?: Promise<void>;
+};
+
+const g = globalThis as typeof globalThis & GlobalDb;
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
-let ready: Promise<void> | undefined;
 
 async function queryRaw<T>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    g.__whiskey_pg_pool ??= new pg.Pool({
+      connectionString: databaseUrl,
+      max: 5,
+    });
+    return (await g.__whiskey_pg_pool.query(text, params)).rows as T[];
   }
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
+  g.__whiskey_pglite ??= startLocal().catch((error: unknown) => {
+    g.__whiskey_pglite = undefined;
     throw error;
   });
-  return (await (await local).query<T>(text, params)).rows;
+  return (await (await g.__whiskey_pglite).query<T>(text, params)).rows;
 }
 
 async function startLocal(): Promise<PGlite> {
@@ -54,11 +61,11 @@ async function seedIfNeeded(): Promise<void> {
 }
 
 async function ensureReady(): Promise<void> {
-  ready ??= seedIfNeeded().catch((error: unknown) => {
-    ready = undefined;
+  g.__whiskey_db_ready ??= seedIfNeeded().catch((error: unknown) => {
+    g.__whiskey_db_ready = undefined;
     throw error;
   });
-  await ready;
+  await g.__whiskey_db_ready;
 }
 
 export async function sql<T = Record<string, unknown>>(
