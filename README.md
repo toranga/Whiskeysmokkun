@@ -24,7 +24,7 @@ Prufa login: **Stjóri** / **eik-glod** → tab **Stjórna**.
 1. Create a free project
 2. Run `supabase/schema.sql` in the SQL editor
 3. Copy `.env.example` → `.env.local` and fill URL + anon key
-4. For Pages: set repo secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, enable Pages (Actions)
+4. For Pages: **Settings → Pages → Branch: `gh-pages` / (root)**. Optional secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Deploys from `main` via Actions onto `gh-pages`.
 
 ## Scoring (per day)
 
