@@ -133,19 +133,12 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
           <button type="button" className="btn primary" onClick={login}>
             Skrá inn
           </button>
-          <p className="hint">
-            {forcedNight === "prufa" ? (
-              <>
-                Live-síða:{" "}
-                <a href={`${import.meta.env.BASE_URL}`}>opna Live</a>
-              </>
-            ) : (
-              <>
-                Prufusíða:{" "}
-                <a href={`${import.meta.env.BASE_URL}test/`}>opna Prufa</a>
-              </>
-            )}
-          </p>
+          {forcedNight === "prufa" && (
+            <p className="hint">
+              Live-síða:{" "}
+              <a href={`${import.meta.env.BASE_URL}`}>opna Live</a>
+            </p>
+          )}
           {night.members.length === 0 && (
             <button
               type="button"
