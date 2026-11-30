@@ -109,7 +109,7 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
           <p className="lede">
             {forcedNight === "prufa"
               ? "Prufusíða Viskímanna — æfðu gisk og stjórnun áður en Live byrjar."
-              : "Desemberdagatal Viskímanna — giskaðu á flöskuna í Drammglasi dagsins."}
+              : "Desemberdagatal Viskímanna — giskaðu á innihaldið í Drammglasi dagsins."}
           </p>
           <label>
             Nafn
