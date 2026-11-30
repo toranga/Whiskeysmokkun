@@ -20,6 +20,8 @@ import type {
   Review,
   Session,
 } from "./types";
+import bannerDesktop from "./assets/banner-desktop.png";
+import bannerMobile from "./assets/banner-mobile.png";
 import "./App.css";
 
 const store: StoreApi = createStore();
@@ -240,11 +242,18 @@ function Shell({
     <div className="app">
       <div className="bg" aria-hidden />
       <header className="top">
-        <div>
-          <p className="brand">Viskímenn</p>
-          <p className="sub">Aðventudagatal</p>
-        </div>
-        <div className="top-right">
+        <h1 className="brand-banner">
+          <picture>
+            <source media="(min-width: 640px)" srcSet={bannerDesktop} />
+            <img
+              src={bannerMobile}
+              alt="Viskímenn — Aðventudagatal"
+              width={1200}
+              height={400}
+            />
+          </picture>
+        </h1>
+        <div className="top-meta">
           {bundle.currentNight === "prufa" && (
             <span className="badge">PRUFA</span>
           )}
