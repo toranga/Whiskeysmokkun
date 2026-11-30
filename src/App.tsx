@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
 import { generatePassword, newId } from "./passwords";
+import {
+  formatDiscordNudge,
+  missingTasters,
+  tastingDate,
+} from "./reminders";
 import { scoreReview } from "./scoring";
 import {
   createStore,
@@ -575,6 +580,14 @@ function Stjorna({
 }) {
   const night = nightOf(bundle);
   const [newName, setNewName] = useState("");
+  const [nudgeStatus, setNudgeStatus] = useState("");
+  const activeTasting = tastingDate(night);
+  const missing =
+    activeTasting == null ? [] : missingTasters(night, activeTasting);
+  const reminders = night.discordReminders ?? {
+    enabled: false,
+    hour: 18,
+  };
 
   const addMember = async () => {
     const n = newName.trim();
@@ -629,6 +642,63 @@ function Stjorna({
         ),
       })),
     );
+  };
+
+  const setDiscordId = async (id: string, discordId: string) => {
+    const cleaned = discordId.replace(/\D/g, "");
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: n.members.map((m) =>
+          m.id === id
+            ? { ...m, discordId: cleaned || undefined }
+            : m,
+        ),
+      })),
+    );
+  };
+
+  const setReminders = async (patch: Partial<typeof reminders>) => {
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        discordReminders: { ...reminders, ...patch },
+      })),
+    );
+  };
+
+  const requestNudge = async () => {
+    if (activeTasting == null) {
+      setNudgeStatus("Enginn virkur dagur.");
+      return;
+    }
+    if (missing.length === 0) {
+      setNudgeStatus("Allir hafa skráð smakk.");
+      return;
+    }
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        discordNudge: {
+          requestedAt: new Date().toISOString(),
+          date: activeTasting,
+        },
+      })),
+    );
+    setNudgeStatus(
+      "Áminning sett í bið — Discord worker sendir innan ~10 mín (ef GitHub secret er stillt).",
+    );
+  };
+
+  const copyNudge = async () => {
+    if (activeTasting == null || missing.length === 0) return;
+    const text = formatDiscordNudge(night.id, activeTasting, missing);
+    try {
+      await navigator.clipboard.writeText(text);
+      setNudgeStatus("Discord-skilaboð afrituð.");
+    } catch {
+      setNudgeStatus(text);
+    }
   };
 
   return (
@@ -686,13 +756,29 @@ function Stjorna({
       </div>
       <ul className="member-list">
         {night.members.map((m) => (
-          <li key={m.id}>
-            <div>
+          <li key={m.id} className="member-row">
+            <div className="member-main">
               <strong>
                 {m.name}
                 {m.isSuperuser ? " (stjóri)" : ""}
               </strong>
               <code>{m.password}</code>
+              {!m.isSuperuser && (
+                <label className="discord-id">
+                  Discord ID
+                  <input
+                    inputMode="numeric"
+                    placeholder="t.d. 123456789012345678"
+                    defaultValue={m.discordId ?? ""}
+                    key={`${m.id}-${m.discordId ?? ""}`}
+                    onBlur={(e) => {
+                      const next = e.target.value.replace(/\D/g, "");
+                      if (next === (m.discordId ?? "")) return;
+                      void setDiscordId(m.id, next);
+                    }}
+                  />
+                </label>
+              )}
             </div>
             {!m.isSuperuser && (
               <button
@@ -706,6 +792,94 @@ function Stjorna({
           </li>
         ))}
       </ul>
+
+      <h3>Discord áminningar</h3>
+      <p className="hint">
+        Stjóri sér hverjir hafa ekki skráð smakk fyrir virkan dag. Settu Discord
+        ID á meðlimi (Developer Mode → Copy User ID). Sjálfvirk sending og
+        „Senda núna“ nota GitHub Actions +{" "}
+        <code>DISCORD_WEBHOOK_URL</code> (eða <code>DISCORD_BOT_TOKEN</code>{" "}
+        fyrir DM).
+      </p>
+      {activeTasting == null ? (
+        <p className="lede">Enginn virkur/opinn dagur.</p>
+      ) : (
+        <>
+          <p className="lede">
+            Dagur {activeTasting}:{" "}
+            {missing.length === 0
+              ? "allir hafa skráð smakk."
+              : `${missing.length} án smakks.`}
+          </p>
+          {missing.length > 0 && (
+            <ul className="missing-list">
+              {missing.map((m) => (
+                <li key={m.id}>
+                  {m.name}
+                  {m.discordId ? (
+                    <span className="ok-tag">Discord</span>
+                  ) : (
+                    <span className="warn-tag">vantar Discord ID</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => void requestNudge()}
+              disabled={missing.length === 0}
+            >
+              Senda Discord áminningu núna
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void copyNudge()}
+              disabled={missing.length === 0}
+            >
+              Afrita skilaboð
+            </button>
+          </div>
+          {night.discordNudge && (
+            <p className="hint">
+              Biðáminning frá{" "}
+              {new Date(night.discordNudge.requestedAt).toLocaleString("is-IS")}{" "}
+              (dagur {night.discordNudge.date}).
+            </p>
+          )}
+          {nudgeStatus && <p className="hint">{nudgeStatus}</p>}
+        </>
+      )}
+
+      <div className="form-grid reminder-grid">
+        <label className="check full">
+          <input
+            type="checkbox"
+            checked={reminders.enabled}
+            onChange={(e) => void setReminders({ enabled: e.target.checked })}
+          />
+          Sjálfvirk Discord áminning daglega
+        </label>
+        <label>
+          Klukkustund (Ísland)
+          <select
+            value={reminders.hour}
+            onChange={(e) =>
+              void setReminders({ hour: Number(e.target.value) })
+            }
+            disabled={!reminders.enabled}
+          >
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {String(h).padStart(2, "0")}:00
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <h3>Dagar / Drammglös</h3>
       {night.days.map((day) => (

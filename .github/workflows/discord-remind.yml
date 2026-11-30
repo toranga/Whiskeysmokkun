@@ -1,0 +1,29 @@
+name: Discord tasting reminders
+
+on:
+  schedule:
+    # Every 10 minutes — picks up host “send now” nudges and hourly auto sends
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto | nudge | all"
+        required: false
+        default: "all"
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send Discord reminders
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_REMIND_MODE: ${{ github.event.inputs.mode || 'all' }}
+        run: node scripts/discord-remind.mjs
