@@ -384,7 +384,7 @@ function Smakka({
               />
             </label>
             <label>
-              Framlagandi
+              DagatalsMeðlimur
               <select
                 value={draft.contributorId}
                 onChange={(e) =>
@@ -433,7 +433,7 @@ function Smakka({
                     {review.distillery} · {review.age} · {review.strength}%
                   </p>
                   <p>
-                    Framlagandi:{" "}
+                    DagatalsMeðlimur:{" "}
                     {memberById(night.members, review.contributorId)?.name ??
                       "—"}
                   </p>
@@ -520,7 +520,7 @@ function FinaleView({
               <strong>{day.trueDistillery}</strong> · {day.trueAge} ·{" "}
               {day.trueStrength}%
             </p>
-            <p>Framlagandi: {contributor?.name ?? "—"}</p>
+            <p>DagatalsMeðlimur: {contributor?.name ?? "—"}</p>
             {day.bottleUrl && (
               <p>
                 <a href={day.bottleUrl} target="_blank" rel="noreferrer">
@@ -722,7 +722,7 @@ function Stjorna({
               Opið til að giska
             </label>
             <label>
-              Framlagandi
+              DagatalsMeðlimur
               <select
                 value={day.contributorId}
                 onChange={(e) =>
