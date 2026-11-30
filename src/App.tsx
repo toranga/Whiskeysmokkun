@@ -109,11 +109,6 @@ export default function App() {
           <button type="button" className="btn primary" onClick={login}>
             Skrá inn
           </button>
-          {bundle.currentNight === "prufa" && (
-            <p className="hint">
-              Prufa: stjóri er <strong>Stjóri</strong> / <strong>eik-glod</strong>
-            </p>
-          )}
           {night.members.length === 0 && (
             <button
               type="button"
