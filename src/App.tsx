@@ -109,7 +109,7 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
           <p className="lede">
             {forcedNight === "prufa"
               ? "Prufusíða Viskímenna — æfðu gisk og stjórnun áður en Live byrjar."
-              : "Desemberkalendari Viskímenna — giskaðu á flöskuna í hettuglasi dagsins."}
+              : "Desemberdagatal Viskímenna — giskaðu á flöskuna í hettuglasi dagsins."}
           </p>
           <label>
             Nafn
@@ -249,7 +249,7 @@ function Shell({
       <header className="top">
         <div>
           <p className="brand">Viskímenn</p>
-          <p className="sub">Aðventuskalendari</p>
+          <p className="sub">Aðventudagatal</p>
         </div>
         <div className="top-right">
           {bundle.currentNight === "prufa" && (

@@ -1,4 +1,4 @@
-# Viskímenn — Aðventuskalendari
+# Viskímenn — Aðventudagatal
 
 Icelandic Advent whiskey tasting site for 16 members.
 Blind guesses on vial dates `1, 2, 4, 5, 7, 10, 11, 12, 15, 17, 18, 19, 21, 22, 23, 24`, live peer updates after you submit, one finale reveal, notes self-scored +1 per day.
