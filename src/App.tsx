@@ -686,7 +686,7 @@ function Stjorna({
       })),
     );
     setNudgeStatus(
-      "Áminning sett í bið — Discord worker sendir innan ~10 mín (ef GitHub secret er stillt).",
+      "Áminning sett í bið — botinn sendir DM innan ~10 mín (ef DISCORD_BOT_TOKEN er stillt).",
     );
   };
 
@@ -793,13 +793,13 @@ function Stjorna({
         ))}
       </ul>
 
-      <h3>Discord áminningar</h3>
+      <h3>Discord áminningar (bot DM)</h3>
       <p className="hint">
-        Stjóri sér hverjir hafa ekki skráð smakk fyrir virkan dag. Settu Discord
-        ID á meðlimi (Developer Mode → Copy User ID). Sjálfvirk sending og
-        „Senda núna“ nota GitHub Actions +{" "}
-        <code>DISCORD_WEBHOOK_URL</code> (eða <code>DISCORD_BOT_TOKEN</code>{" "}
-        fyrir DM).
+        Botinn sendir einkaskilaboð til þeirra sem hafa ekki skráð smakk.
+        Settu Discord ID á hvern meðlim (Discord → Settings → Advanced →
+        Developer Mode → hægri smelltu á notanda → Copy User ID). Botinn þarf
+        að vera á sama server og meðlimirnir, og þeir þurfa að leyfa DM frá
+        server-meðlimum. Repo secret: <code>DISCORD_BOT_TOKEN</code>.
       </p>
       {activeTasting == null ? (
         <p className="lede">Enginn virkur/opinn dagur.</p>

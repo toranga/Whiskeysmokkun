@@ -14,24 +14,40 @@ export function missingTasters(night: Night, date: number): Member[] {
   );
 }
 
+function siteFor(nightId: Night["id"]): string {
+  return nightId === "prufa"
+    ? "https://toranga.github.io/Whiskeysmokkun/test/"
+    : "https://toranga.github.io/Whiskeysmokkun/";
+}
+
+/** Personal DM body the bot sends to one member. */
+export function formatDiscordDm(
+  nightId: Night["id"],
+  date: number,
+  name: string,
+): string {
+  return [
+    `Halló ${name}!`,
+    "",
+    `🥃 Áminning — Drammglas dags ${date}`,
+    "Þú hefur ekki skráð smakk enn.",
+    `Opnaðu dagatalið: ${siteFor(nightId)}`,
+  ].join("\n");
+}
+
+/** Clipboard preview of DMs that will go out. */
 export function formatDiscordNudge(
   nightId: Night["id"],
   date: number,
   missing: Member[],
 ): string {
-  const site =
-    nightId === "prufa"
-      ? "https://toranga.github.io/Whiskeysmokkun/test/"
-      : "https://toranga.github.io/Whiskeysmokkun/";
-  const mentions = missing
-    .map((m) => (m.discordId ? `<@${m.discordId}>` : `**${m.name}**`))
-    .join(" ");
-  const names = missing.map((m) => m.name).join(", ");
-  return [
-    `🥃 Áminning — Drammglas dags ${date}`,
-    mentions || names,
-    `Þið hafið ekki skráð smakk enn. Opnaðu dagatalið: ${site}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  if (missing.length === 0) return "";
+  return missing
+    .map((m) => {
+      const header = m.discordId
+        ? `→ DM til ${m.name} (${m.discordId})`
+        : `→ ${m.name} (vantar Discord ID — bot getur ekki sent)`;
+      return `${header}\n${formatDiscordDm(nightId, date, m.name)}`;
+    })
+    .join("\n\n---\n\n");
 }

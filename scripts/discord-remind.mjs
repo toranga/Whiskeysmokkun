@@ -1,24 +1,25 @@
 #!/usr/bin/env node
 /**
- * Sends Discord tasting reminders for missing reviews.
+ * Sends Discord tasting reminders as bot DMs to missing reviewers.
  *
- * Env:
+ * Env (required):
  *   VITE_SUPABASE_URL or SUPABASE_URL
  *   VITE_SUPABASE_ANON_KEY or SUPABASE_ANON_KEY
- *   DISCORD_WEBHOOK_URL — channel webhook (mentions <@id>)
- *   DISCORD_BOT_TOKEN — optional; when set, DMs each user with a discordId
+ *   DISCORD_BOT_TOKEN — Discord application bot token
  *
  * Modes (DISCORD_REMIND_MODE):
- *   auto   — send if enabled hour matches Iceland time (default)
+ *   auto   — send if enabled hour matches Iceland time
  *   nudge  — only process host-requested discordNudge flags
- *   all    — both
+ *   all    — both (default)
+ *
+ * Members need a discordId (snowflake). The bot must share a server with
+ * each user, and they must allow DMs from server members.
  */
 
 const URL =
   process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const KEY =
   process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
-const WEBHOOK = process.env.DISCORD_WEBHOOK_URL || "";
 const BOT = process.env.DISCORD_BOT_TOKEN || "";
 const MODE = (process.env.DISCORD_REMIND_MODE || "all").toLowerCase();
 
@@ -26,8 +27,8 @@ if (!URL || !KEY) {
   console.error("Missing Supabase URL/key");
   process.exit(1);
 }
-if (!WEBHOOK && !BOT) {
-  console.error("Set DISCORD_WEBHOOK_URL and/or DISCORD_BOT_TOKEN");
+if (!BOT) {
+  console.error("Missing DISCORD_BOT_TOKEN (required for DMs)");
   process.exit(1);
 }
 
@@ -61,22 +62,20 @@ function missingTasters(night, date) {
   );
 }
 
-function formatMessage(nightId, date, missing) {
-  const site =
-    nightId === "prufa"
-      ? "https://toranga.github.io/Whiskeysmokkun/test/"
-      : "https://toranga.github.io/Whiskeysmokkun/";
-  const mentions = missing
-    .map((m) => (m.discordId ? `<@${m.discordId}>` : `**${m.name}**`))
-    .join(" ");
-  const names = missing.map((m) => m.name).join(", ");
+function siteFor(nightId) {
+  return nightId === "prufa"
+    ? "https://toranga.github.io/Whiskeysmokkun/test/"
+    : "https://toranga.github.io/Whiskeysmokkun/";
+}
+
+function formatDm(nightId, date, name) {
   return [
+    `Halló ${name}!`,
+    "",
     `🥃 Áminning — Drammglas dags ${date}`,
-    mentions || names,
-    `Þið hafið ekki skráð smakk enn. Opnaðu dagatalið: ${site}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    "Þú hefur ekki skráð smakk enn.",
+    `Opnaðu dagatalið: ${siteFor(nightId)}`,
+  ].join("\n");
 }
 
 async function fetchBundle() {
@@ -113,16 +112,6 @@ async function saveBundle(bundle) {
   if (!res.ok) throw new Error(`Supabase write ${res.status}: ${await res.text()}`);
 }
 
-async function postWebhook(content) {
-  if (!WEBHOOK) return;
-  const res = await fetch(WEBHOOK, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content, allowed_mentions: { parse: ["users"] } }),
-  });
-  if (!res.ok) throw new Error(`Webhook ${res.status}: ${await res.text()}`);
-}
-
 async function dmUser(discordId, content) {
   const create = await fetch("https://discord.com/api/v10/users/@me/channels", {
     method: "POST",
@@ -157,31 +146,33 @@ async function dmUser(discordId, content) {
 async function deliver(nightId, date, missing) {
   if (missing.length === 0) {
     console.log(`[${nightId}] nobody missing for day ${date}`);
-    return false;
+    return { attempted: false, sent: 0, skipped: 0, failed: 0 };
   }
-  const content = formatMessage(nightId, date, missing);
-  console.log(`[${nightId}] reminding ${missing.map((m) => m.name).join(", ")}`);
 
-  if (BOT) {
-    for (const m of missing) {
-      if (!m.discordId) {
-        console.warn(`  skip ${m.name}: no discordId`);
-        continue;
-      }
-      try {
-        await dmUser(m.discordId, content);
-        console.log(`  DM ok → ${m.name}`);
-      } catch (err) {
-        console.error(`  DM fail → ${m.name}:`, err.message || err);
-      }
+  console.log(`[${nightId}] DM reminders for ${missing.map((m) => m.name).join(", ")}`);
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const m of missing) {
+    if (!m.discordId) {
+      console.warn(`  skip ${m.name}: no discordId`);
+      skipped += 1;
+      continue;
+    }
+    try {
+      await dmUser(m.discordId, formatDm(nightId, date, m.name));
+      console.log(`  DM ok → ${m.name} (${m.discordId})`);
+      sent += 1;
+      // gentle rate limit
+      await new Promise((r) => setTimeout(r, 350));
+    } catch (err) {
+      failed += 1;
+      console.error(`  DM fail → ${m.name}:`, err.message || err);
     }
   }
 
-  if (WEBHOOK) {
-    await postWebhook(content);
-    console.log("  webhook ok");
-  }
-  return true;
+  return { attempted: true, sent, skipped, failed };
 }
 
 async function main() {
@@ -199,7 +190,8 @@ async function main() {
     if (doNudge && night.discordNudge?.date != null) {
       const date = night.discordNudge.date;
       const missing = missingTasters(night, date);
-      await deliver(nightId, date, missing);
+      const result = await deliver(nightId, date, missing);
+      console.log(`[${nightId}] nudge result`, result);
       night.discordNudge = null;
       changed = true;
     }
@@ -216,11 +208,10 @@ async function main() {
         continue;
       }
       const missing = missingTasters(night, date);
-      const sent = await deliver(nightId, date, missing);
-      if (sent || missing.length === 0) {
-        night.discordReminders = { ...settings, lastAutoKey: key };
-        changed = true;
-      }
+      const result = await deliver(nightId, date, missing);
+      console.log(`[${nightId}] auto result`, result);
+      night.discordReminders = { ...settings, lastAutoKey: key };
+      changed = true;
     }
   }
 
