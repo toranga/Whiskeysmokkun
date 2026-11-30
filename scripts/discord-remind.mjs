@@ -1,26 +1,33 @@
 #!/usr/bin/env node
 /**
- * Sends Discord tasting reminders as bot DMs to missing reviewers.
+ * Discord bot worker for Viskímenn:
+ *  - DM reminders to missing tasters
+ *  - Import Discord server members into a night roster
  *
  * Env (required):
  *   VITE_SUPABASE_URL or SUPABASE_URL
  *   VITE_SUPABASE_ANON_KEY or SUPABASE_ANON_KEY
- *   DISCORD_BOT_TOKEN — Discord application bot token
+ *   DISCORD_BOT_TOKEN
+ *   VITE_DISCORD_GUILD_ID or DISCORD_GUILD_ID (for member sync)
  *
  * Modes (DISCORD_REMIND_MODE):
- *   auto   — send if enabled hour matches Iceland time
- *   nudge  — only process host-requested discordNudge flags
- *   all    — both (default)
+ *   auto   — scheduled DMs at configured Iceland hour
+ *   nudge  — host-requested DM nudges
+ *   sync   — host-requested Discord roster import
+ *   all    — nudge + sync + auto (default)
  *
- * Members need a discordId (snowflake). The bot must share a server with
- * each user, and they must allow DMs from server members.
+ * Bot needs Server Members Intent enabled to list guild members.
  */
+
+import { randomBytes } from "node:crypto";
 
 const URL =
   process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const KEY =
   process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 const BOT = process.env.DISCORD_BOT_TOKEN || "";
+const GUILD =
+  process.env.DISCORD_GUILD_ID || process.env.VITE_DISCORD_GUILD_ID || "";
 const MODE = (process.env.DISCORD_REMIND_MODE || "all").toLowerCase();
 
 if (!URL || !KEY) {
@@ -28,8 +35,19 @@ if (!URL || !KEY) {
   process.exit(1);
 }
 if (!BOT) {
-  console.error("Missing DISCORD_BOT_TOKEN (required for DMs)");
+  console.error("Missing DISCORD_BOT_TOKEN");
   process.exit(1);
+}
+
+function newId() {
+  return randomBytes(8).toString("hex");
+}
+
+function generatePassword() {
+  const a = ["eik", "torf", "logi", "kola", "vindur", "reyk", "fjara", "glod"];
+  const x = a[Math.floor(Math.random() * a.length)];
+  const y = a[Math.floor(Math.random() * a.length)];
+  return `${x}-${y}`;
 }
 
 function icelandHour() {
@@ -112,6 +130,72 @@ async function saveBundle(bundle) {
   if (!res.ok) throw new Error(`Supabase write ${res.status}: ${await res.text()}`);
 }
 
+async function discordApi(path) {
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    headers: { Authorization: `Bot ${BOT}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Discord ${path}: ${res.status} ${await res.text()}`);
+  }
+  return res.json();
+}
+
+async function fetchGuildMembers(guildId) {
+  const all = [];
+  let after;
+  for (;;) {
+    const q = new URLSearchParams({ limit: "1000" });
+    if (after) q.set("after", after);
+    const batch = await discordApi(`/guilds/${guildId}/members?${q}`);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all.push(...batch);
+    if (batch.length < 1000) break;
+    after = batch[batch.length - 1]?.user?.id;
+    if (!after) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return all;
+}
+
+function mergeGuildMembers(night, guildMembers) {
+  const members = [...(night.members ?? [])];
+  let added = 0;
+  let linked = 0;
+
+  for (const row of guildMembers) {
+    const user = row.user;
+    if (!user || user.bot) continue;
+    const discordId = String(user.id);
+    const name = (user.global_name || user.username || "Discord").trim();
+    const existing = members.find((m) => m.discordId === discordId);
+    if (existing) {
+      linked += 1;
+      continue;
+    }
+    const byName = members.find(
+      (m) =>
+        !m.discordId &&
+        !m.isSuperuser &&
+        m.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (byName) {
+      byName.discordId = discordId;
+      linked += 1;
+      continue;
+    }
+    members.push({
+      id: newId(),
+      name,
+      password: generatePassword(),
+      isSuperuser: false,
+      discordId,
+    });
+    added += 1;
+  }
+
+  return { members, added, linked };
+}
+
 async function dmUser(discordId, content) {
   const create = await fetch("https://discord.com/api/v10/users/@me/channels", {
     method: "POST",
@@ -164,7 +248,6 @@ async function deliver(nightId, date, missing) {
       await dmUser(m.discordId, formatDm(nightId, date, m.name));
       console.log(`  DM ok → ${m.name} (${m.discordId})`);
       sent += 1;
-      // gentle rate limit
       await new Promise((r) => setTimeout(r, 350));
     } catch (err) {
       failed += 1;
@@ -175,6 +258,19 @@ async function deliver(nightId, date, missing) {
   return { attempted: true, sent, skipped, failed };
 }
 
+async function syncNightMembers(nightId, night) {
+  if (!GUILD) {
+    throw new Error("Missing VITE_DISCORD_GUILD_ID / DISCORD_GUILD_ID for sync");
+  }
+  console.log(`[${nightId}] fetching guild ${GUILD} members…`);
+  const guildMembers = await fetchGuildMembers(GUILD);
+  const { members, added, linked } = mergeGuildMembers(night, guildMembers);
+  night.members = members;
+  night.discordMemberSync = null;
+  console.log(`[${nightId}] sync done: +${added} new, ${linked} already linked`);
+  return { added, linked, total: guildMembers.length };
+}
+
 async function main() {
   const bundle = await fetchBundle();
   const hour = icelandHour();
@@ -182,10 +278,21 @@ async function main() {
   let changed = false;
   const doAuto = MODE === "auto" || MODE === "all";
   const doNudge = MODE === "nudge" || MODE === "all";
+  const doSync = MODE === "sync" || MODE === "all";
 
   for (const nightId of ["prufa", "live"]) {
     const night = bundle.nights?.[nightId];
     if (!night) continue;
+
+    if (doSync && night.discordMemberSync?.requestedAt) {
+      try {
+        await syncNightMembers(nightId, night);
+        changed = true;
+      } catch (err) {
+        console.error(`[${nightId}] sync failed:`, err.message || err);
+        // leave the flag so a fixed run can retry
+      }
+    }
 
     if (doNudge && night.discordNudge?.date != null) {
       const date = night.discordNudge.date;

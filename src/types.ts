@@ -56,6 +56,8 @@ export type Night = {
   discordReminders?: DiscordReminderSettings;
   /** Cleared by the reminder worker after send. */
   discordNudge?: DiscordNudgeRequest | null;
+  /** Host asked the bot to import Discord server members. */
+  discordMemberSync?: { requestedAt: string } | null;
 };
 export type Bundle = {
   version: 1;

@@ -2,12 +2,12 @@ name: Discord tasting reminders
 
 on:
   schedule:
-    # Every 10 minutes — picks up host “send now” nudges and hourly auto sends
+    # Every 10 minutes — nudges, roster sync requests, and hourly auto DMs
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto | nudge | all"
+        description: "auto | nudge | sync | all"
         required: false
         default: "all"
 
@@ -19,10 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Send Discord bot DMs
+      - name: Discord bot worker
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_DISCORD_GUILD_ID: ${{ secrets.VITE_DISCORD_GUILD_ID }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_REMIND_MODE: ${{ github.event.inputs.mode || 'all' }}
         run: node scripts/discord-remind.mjs

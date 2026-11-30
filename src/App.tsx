@@ -843,6 +843,40 @@ function Stjorna({
       )}
 
       <h3>Meðlimir</h3>
+      <p className="hint">
+        Listinn er meðlimir <em>dagatalsins</em>, ekki sjálfkrafa allur Discord
+        serverinn. Á Prufu eru Anna/Björn/… dæmigögn. Discord-notendur bætast
+        við þegar þeir skrá sig inn, eða þegar þú sækir server-listann hér
+        fyrir neðan (bot worker, ~10 mín / Run workflow).
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={async () => {
+            await onSave(
+              updateNight(bundle, night.id, (n) => ({
+                ...n,
+                discordMemberSync: {
+                  requestedAt: new Date().toISOString(),
+                },
+              })),
+            );
+            setNudgeStatus(
+              "Discord-listi settur í bið — bot sækir meðlimi innan ~10 mín (þarf Server Members Intent + DISCORD_BOT_TOKEN). Eða keyrðu Actions → Discord tasting reminders (mode: sync).",
+            );
+          }}
+        >
+          Sækja meðlimi af Discord-server
+        </button>
+      </div>
+      {night.discordMemberSync && (
+        <p className="hint">
+          Bið eftir sync frá{" "}
+          {new Date(night.discordMemberSync.requestedAt).toLocaleString("is-IS")}
+          .
+        </p>
+      )}
       <div className="row">
         <input
           placeholder="Nafn"
@@ -854,10 +888,9 @@ function Stjorna({
         </button>
       </div>
       <p className="hint">
-        Til að gera Discord-notanda að stjóra: opnaðu Stjórnborð (með
-        lykilorði eða sem stjóri), smelltu <strong>Gerðu að stjóra</strong> við
-        viðkomandi, eða settu Discord ID á núverandi stjóra — þá opnast
-        stjórnborðið við næstu Discord-innskráningu.
+        Til að gera Discord-notanda að stjóra: smelltu{" "}
+        <strong>Gerðu að stjóra</strong>, eða settu Discord ID á núverandi
+        stjóra.
       </p>
       <ul className="member-list">
         {night.members.map((m) => (
