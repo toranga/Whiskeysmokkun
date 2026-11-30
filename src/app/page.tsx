@@ -12,7 +12,7 @@ export default async function HomePage() {
   }
 
   return (
-    <main className="atmosphere relative min-h-screen px-5 pb-16 pt-10 sm:px-8">
+    <main className="atmosphere site-shell relative min-h-screen px-5 pt-8 sm:px-8 sm:pt-10">
       <div
         className="ember-glow"
         style={{ top: "8%", left: "50%", transform: "translateX(-50%)" }}

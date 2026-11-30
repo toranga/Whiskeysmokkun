@@ -147,7 +147,7 @@ export function TasteClient({ user }: { user: User }) {
   }
 
   return (
-    <main className="atmosphere min-h-screen px-4 pb-16 pt-8 sm:px-8">
+    <main className="atmosphere site-shell min-h-screen px-4 pt-6 sm:px-8 sm:pt-8">
       <div className="ember-glow" style={{ top: "-5%", right: "-10%" }} aria-hidden />
       <header className="mx-auto flex max-w-4xl items-start justify-between gap-4">
         <div>
@@ -239,13 +239,15 @@ export function TasteClient({ user }: { user: User }) {
                 />
               </label>
               {!active.bottle_revealed ? (
-                <button className="btn btn-primary mt-6" type="submit" disabled={pending}>
-                  {pending
-                    ? "Vista…"
-                    : hasSubmitted
-                      ? "Uppfæra smökkun"
-                      : "Senda smökkun"}
-                </button>
+                <div className="sticky-actions">
+                  <button className="btn btn-primary w-full" type="submit" disabled={pending}>
+                    {pending
+                      ? "Vista…"
+                      : hasSubmitted
+                        ? "Uppfæra smökkun"
+                        : "Senda smökkun"}
+                  </button>
+                </div>
               ) : null}
               {message ? <p className="mt-3 text-sm text-amber-soft">{message}</p> : null}
             </form>

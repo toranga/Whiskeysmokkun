@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Figtree } from "next/font/google";
 import "./globals.css";
 
@@ -18,6 +18,23 @@ export const metadata: Metadata = {
   title: "Viskímenn",
   description:
     "Jólasmökkun viskís — blindar umferðir, athugasemdir félaga og stigatafla næturinnar.",
+  applicationName: "Viskímenn",
+  appleWebApp: {
+    capable: true,
+    title: "Viskímenn",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#07140f",
 };
 
 export default function RootLayout({

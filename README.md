@@ -1,43 +1,53 @@
 # Viskímenn
 
-Jólasmökkun á viskí — blindar umferðir, athugasemdir félaga eftir innsendingu, afhjúpunartenglar fyrir gestgjafa og innsigluð stigatafla.
+Einföld **vefsíða** fyrir jólasmökkun á viskí — farsímafyrst. Blindar umferðir, athugasemdir félaga, afhjúpun flösku og innsigluð stigatafla.
 
-## Keyrsla á local
+Kóðinn býr á GitHub. Þetta er **ekki** Cursor publish-app; keyrðu sem venjulegan Node-vef svo allir símar deili sömu gögnum.
+
+## Af hverju ekki GitHub Pages eitt og sér?
+
+GitHub Pages hýsir aðeins kyrrstætt HTML. Smökkunin þarf sameiginlegan bakenda (innskráning, umferðir, afhjúpun). Notaðu LAN á kvöldinu eða tengdu þetta repo við ókeypis Node-hýsingu.
+
+## Keyrsla (local / LAN fyrir síma)
 
 ```bash
 npm install
-env -u DATABASE_URL npm run dev
+BOOTSTRAP_SECRET='veldu-lykil-a.m.k.-16-stafi' SESSION_SECRET='annar-lykill-a.m.k.-16' env -u DATABASE_URL npm run dev
 ```
 
-Opnaðu [http://127.0.0.1:3000](http://127.0.0.1:3000).
+Á smökkunarkvöldi (sama Wi‑Fi):
 
-Án `DATABASE_URL` er PGlite notað. Birting fær Postgres via `cursor-app.json`.
+```bash
+BOOTSTRAP_SECRET='...' SESSION_SECRET='...' env -u DATABASE_URL npm run build
+BOOTSTRAP_SECRET='...' SESSION_SECRET='...' env -u DATABASE_URL npm start -- --hostname 0.0.0.0 --port 3000
+```
+
+Finndu LAN-IP tölvunnar (t.d. `192.168.1.20`) — gestir opna `http://192.168.1.20:3000` í símanum.
 
 ## Fyrsta uppsetning
 
-Enginn sjálfgefinn gestgjafi. Fyrsta heimsókn stofnar gestgjafa **aðeins** með `BOOTSTRAP_SECRET`.
-
-Secrets (a.m.k. 16 stafir hvor):
-
-- `SESSION_SECRET` — undirritar lotukökur
-- `BOOTSTRAP_SECRET` — nauðsynlegt til að stofna fyrsta gestgjafa
-
-Local dæmi:
-
-```bash
-BOOTSTRAP_SECRET='local-bootstrap-at-least-16' env -u DATABASE_URL npm run dev
-```
+1. Opnaðu síðuna
+2. Sláðu inn `BOOTSTRAP_SECRET`
+3. Stofnaðu gestgjafa (notandanafn + aðgangskóði)
 
 ## Flæði gestgjafa
 
-1. Stofna gesti (nöfn → aðgangskóðar; afrita lista við stofnun)
+1. Stofna gesti → afrita kóða
 2. Stofna umferð með raunverulegri flösku
-3. Opna/afrita **afhjúpunartengil** (`/reveal/[token]`) — krefst innskráningar gestgjafa
-4. Í lok næturinnar: afhjúpa stigatöflu sérstaklega
+3. Opna afhjúpunartengil (innskráð(ur) gestgjafi)
+4. Afhjúpa stigatöflu í lokin
 
 ## Stigagjöf (10 / umferð)
 
-- Destillerí: 5 (normaliserað nákvæmt match)
-- Aldur: 0–3 (nákvæmt / ±1 / ±2, eða NAS)
-- Styrkur: 0–2 (nákvæmt / ±1% ABV)
+- Destillerí: 5  
+- Aldur: 0–3  
+- Styrkur: 0–2  
 - Bragðnótur: óstiggefnar
+
+## Hýsing frá GitHub
+
+Tengdu þetta repo við Render, Railway, Fly.io o.s.frv. Settu env:
+
+- `SESSION_SECRET` (≥16)
+- `BOOTSTRAP_SECRET` (≥16)
+- `DATABASE_URL` (Postgres) — annars PGlite (tapast við restart)

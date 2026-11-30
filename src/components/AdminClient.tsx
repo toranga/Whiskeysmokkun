@@ -213,7 +213,7 @@ export function AdminClient({ user }: { user: User }) {
     .join("\n");
 
   return (
-    <main className="atmosphere min-h-screen px-4 pb-20 pt-8 sm:px-8">
+    <main className="atmosphere site-shell min-h-screen px-4 pt-6 sm:px-8 sm:pt-8">
       <div className="ember-glow" style={{ top: "5%", left: "-8%" }} aria-hidden />
       <header className="mx-auto flex max-w-5xl items-start justify-between gap-4">
         <div>
