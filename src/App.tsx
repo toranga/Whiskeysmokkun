@@ -108,8 +108,8 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
         <section className="panel login">
           <p className="lede">
             {forcedNight === "prufa"
-              ? "Prufusíða Viskímenna — æfðu gisk og stjórnun áður en Live byrjar."
-              : "Desemberdagatal Viskímenna — giskaðu á flöskuna í hettuglasi dagsins."}
+              ? "Prufusíða Viskímanna — æfðu gisk og stjórnun áður en Live byrjar."
+              : "Desemberdagatal Viskímanna — giskaðu á flöskuna í hettuglasi dagsins."}
           </p>
           <label>
             Nafn
