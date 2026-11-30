@@ -82,7 +82,7 @@ export default function App() {
 
   if (!me) {
     return (
-      <Shell bundle={bundle} usingSupabase={store.usingSupabase}>
+      <Shell bundle={bundle}>
         <section className="panel login">
           <p className="lede">
             Desemberkalendari Viskímenna — giskaðu á flöskuna í hettuglasi dagsins.
@@ -145,7 +145,6 @@ export default function App() {
   return (
     <Shell
       bundle={bundle}
-      usingSupabase={store.usingSupabase}
       me={me}
       onLogout={logout}
     >
@@ -183,17 +182,20 @@ export default function App() {
 
 function Shell({
   bundle,
-  usingSupabase,
   me,
   onLogout,
   children,
 }: {
   bundle: Bundle;
-  usingSupabase: boolean;
   me?: Member;
   onLogout?: () => void;
   children: ReactNode;
 }) {
+  const [syncNote, setSyncNote] = useState(() => store.getSyncNote());
+  useEffect(() => {
+    const id = window.setInterval(() => setSyncNote(store.getSyncNote()), 800);
+    return () => window.clearInterval(id);
+  }, []);
   return (
     <div className="app">
       <div className="bg" aria-hidden />
@@ -214,11 +216,7 @@ function Shell({
         </div>
       </header>
       <main>{children}</main>
-      <footer className="foot">
-        {usingSupabase
-          ? "Tengt Supabase (beinar uppfærslur)"
-          : "Staðbundið + samstilling milli flipa (bættu við Supabase fyrir síma)"}
-      </footer>
+      <footer className="foot">{syncNote}</footer>
     </div>
   );
 }

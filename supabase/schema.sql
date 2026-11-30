@@ -1,5 +1,5 @@
--- Run in Supabase SQL editor for live multi-phone sync.
--- Then set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for the Pages build.
+-- Run once in Supabase SQL Editor:
+-- https://supabase.com/dashboard/project/sximiiavcireufykblxp/sql/new
 
 create table if not exists public.viskimen_bundle (
   id text primary key,
@@ -9,23 +9,31 @@ create table if not exists public.viskimen_bundle (
 
 alter table public.viskimen_bundle enable row level security;
 
--- Party app: anon clients may read/write the single shared bundle.
--- Tighten later if you add real Supabase Auth.
+drop policy if exists "anon read bundle" on public.viskimen_bundle;
 create policy "anon read bundle"
   on public.viskimen_bundle for select
   to anon
   using (true);
 
+drop policy if exists "anon upsert bundle" on public.viskimen_bundle;
 create policy "anon upsert bundle"
   on public.viskimen_bundle for insert
   to anon
   with check (true);
 
+drop policy if exists "anon update bundle" on public.viskimen_bundle;
 create policy "anon update bundle"
   on public.viskimen_bundle for update
   to anon
   using (true)
   with check (true);
 
--- Realtime
-alter publication supabase_realtime add table public.viskimen_bundle;
+-- Realtime (ignore if already added)
+do $$
+begin
+  alter publication supabase_realtime add table public.viskimen_bundle;
+exception
+  when duplicate_object then null;
+end $$;
+
+grant select, insert, update on public.viskimen_bundle to anon, authenticated;
