@@ -17,7 +17,11 @@ npm install
 npm run dev
 ```
 
-Prufa login: **Stjóri** / **eik-glod** → tab **Stjórna**.
+- **Live:** https://toranga.github.io/Whiskeysmokkun/  
+- **Prufa / test:** https://toranga.github.io/Whiskeysmokkun/test/  
+
+Prufa host: **Stjóri** / **eik-glod** → tab **Stjórna**.  
+Live host: **Stjóri** / **torf-logi**.
 
 ## Supabase (phones)
 

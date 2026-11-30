@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
 import { generatePassword, newId } from "./passwords";
 import { scoreReview } from "./scoring";
@@ -28,6 +29,18 @@ function memberById(members: Member[], id: string) {
 }
 
 export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<AppShell forcedNight="live" />} />
+      <Route path="/test" element={<AppShell forcedNight="prufa" />} />
+      <Route path="/test/" element={<AppShell forcedNight="prufa" />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function AppShell({ forcedNight }: { forcedNight: NightId }) {
+  const navigate = useNavigate();
   const [bundle, setBundle] = useState<Bundle>(() => store.getBundle());
   const [session, setSession] = useState<Session | null>(() => readSession());
   const [tab, setTab] = useState<"smakka" | "stjorna">("smakka");
@@ -36,6 +49,15 @@ export default function App() {
   const [loginError, setLoginError] = useState("");
 
   useEffect(() => store.subscribe(setBundle), []);
+
+  // Keep night mode aligned with URL (/ = Live, /test = Prufa)
+  useEffect(() => {
+    const current = store.getBundle();
+    if (current.currentNight === forcedNight) return;
+    writeSession(null);
+    setSession(null);
+    void store.setBundle({ ...current, currentNight: forcedNight });
+  }, [forcedNight]);
 
   const save = async (next: Bundle) => {
     await store.setBundle(next);
@@ -85,7 +107,9 @@ export default function App() {
       <Shell bundle={bundle}>
         <section className="panel login">
           <p className="lede">
-            Desemberkalendari Viskímenna — giskaðu á flöskuna í hettuglasi dagsins.
+            {forcedNight === "prufa"
+              ? "Prufusíða Viskímenna — æfðu gisk og stjórnun áður en Live byrjar."
+              : "Desemberkalendari Viskímenna — giskaðu á flöskuna í hettuglasi dagsins."}
           </p>
           <label>
             Nafn
@@ -109,6 +133,19 @@ export default function App() {
           <button type="button" className="btn primary" onClick={login}>
             Skrá inn
           </button>
+          <p className="hint">
+            {forcedNight === "prufa" ? (
+              <>
+                Live-síða:{" "}
+                <a href={`${import.meta.env.BASE_URL}`}>opna Live</a>
+              </>
+            ) : (
+              <>
+                Prufusíða:{" "}
+                <a href={`${import.meta.env.BASE_URL}test/`}>opna Prufa</a>
+              </>
+            )}
+          </p>
           {night.members.length === 0 && (
             <button
               type="button"
@@ -174,7 +211,17 @@ export default function App() {
           onSave={save}
         />
       ) : (
-        <Stjorna bundle={bundle} onSave={save} />
+        <Stjorna
+          bundle={bundle}
+          onSave={save}
+          onSwitchNight={(id) => {
+            writeSession(null);
+            setSession(null);
+            void save({ ...bundle, currentNight: id }).then(() => {
+              navigate(id === "prufa" ? "/test" : "/");
+            });
+          }}
+        />
       )}
     </Shell>
   );
@@ -524,17 +571,14 @@ function FinaleView({
 function Stjorna({
   bundle,
   onSave,
+  onSwitchNight,
 }: {
   bundle: Bundle;
   onSave: (b: Bundle) => Promise<void>;
+  onSwitchNight: (id: NightId) => void;
 }) {
   const night = nightOf(bundle);
   const [newName, setNewName] = useState("");
-
-  const switchNight = async (id: NightId) => {
-    writeSession(null);
-    await onSave({ ...bundle, currentNight: id });
-  };
 
   const addMember = async () => {
     const n = newName.trim();
@@ -600,18 +644,22 @@ function Stjorna({
         <button
           type="button"
           className={bundle.currentNight === "prufa" ? "active" : ""}
-          onClick={() => switchNight("prufa")}
+          onClick={() => onSwitchNight("prufa")}
         >
-          Prufa
+          Prufa (/test)
         </button>
         <button
           type="button"
           className={bundle.currentNight === "live" ? "active" : ""}
-          onClick={() => switchNight("live")}
+          onClick={() => onSwitchNight("live")}
         >
           Live
         </button>
       </div>
+      <p className="hint">
+        Prufa: <code>/Whiskeysmokkun/test/</code> · Live:{" "}
+        <code>/Whiskeysmokkun/</code>
+      </p>
 
       {bundle.currentNight === "prufa" && (
         <button
