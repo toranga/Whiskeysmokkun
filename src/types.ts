@@ -1,0 +1,50 @@
+export type NightId = "prufa" | "live";
+
+export type Member = {
+  id: string;
+  name: string;
+  password: string;
+  isSuperuser: boolean;
+};
+
+export type DayPour = {
+  date: number;
+  open: boolean;
+  contributorId: string;
+  bottleUrl: string;
+  trueDistillery: string;
+  trueAge: string;
+  trueStrength: string;
+};
+
+export type Review = {
+  distillery: string;
+  age: string;
+  strength: string;
+  notes: string;
+  contributorId: string;
+  submittedAt: string;
+};
+
+export type Night = {
+  id: NightId;
+  members: Member[];
+  days: DayPour[];
+  /** date -> memberId -> review */
+  reviews: Record<string, Record<string, Review>>;
+  /** memberId -> date -> notes claimed correct */
+  notesSelfScore: Record<string, Record<string, boolean>>;
+  finaleRevealed: boolean;
+  activeDate: number | null;
+};
+
+export type Bundle = {
+  version: 1;
+  nights: Record<NightId, Night>;
+  currentNight: NightId;
+};
+
+export type Session = {
+  memberId: string;
+  nightId: NightId;
+};

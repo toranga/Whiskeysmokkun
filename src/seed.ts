@@ -1,0 +1,125 @@
+import { LIVE_DATES, PRUFA_DATES } from "./constants";
+import { generatePassword, newId } from "./passwords";
+import type { Bundle, DayPour, Member, Night } from "./types";
+
+function emptyDays(dates: readonly number[]): DayPour[] {
+  return dates.map((date) => ({
+    date,
+    open: false,
+    contributorId: "",
+    bottleUrl: "",
+    trueDistillery: "",
+    trueAge: "",
+    trueStrength: "",
+  }));
+}
+
+export function emptyLiveNight(): Night {
+  return {
+    id: "live",
+    members: [],
+    days: emptyDays(LIVE_DATES),
+    reviews: {},
+    notesSelfScore: {},
+    finaleRevealed: false,
+    activeDate: null,
+  };
+}
+
+export function seedPrufaNight(): Night {
+  const hostId = newId();
+  const members: Member[] = [
+    {
+      id: hostId,
+      name: "Stjóri",
+      password: "eik-glod",
+      isSuperuser: true,
+    },
+    {
+      id: newId(),
+      name: "Anna",
+      password: generatePassword(11),
+      isSuperuser: false,
+    },
+    {
+      id: newId(),
+      name: "Björn",
+      password: generatePassword(22),
+      isSuperuser: false,
+    },
+    {
+      id: newId(),
+      name: "Disa",
+      password: generatePassword(33),
+      isSuperuser: false,
+    },
+    {
+      id: newId(),
+      name: "Egill",
+      password: generatePassword(44),
+      isSuperuser: false,
+    },
+  ];
+
+  const guests = members.filter((m) => !m.isSuperuser);
+  const days = emptyDays(PRUFA_DATES).map((d, i) => {
+    const contributor = guests[i % guests.length]!;
+    const samples = [
+      {
+        distillery: "Ardbeg",
+        age: "10",
+        strength: "46",
+        url: "https://www.whiskybase.com/",
+      },
+      {
+        distillery: "Highland Park",
+        age: "12",
+        strength: "40",
+        url: "https://www.whiskybase.com/",
+      },
+      {
+        distillery: "Lagavulin",
+        age: "16",
+        strength: "43",
+        url: "https://www.whiskybase.com/",
+      },
+      {
+        distillery: "Yamazaki",
+        age: "NAS",
+        strength: "43",
+        url: "https://www.whiskybase.com/",
+      },
+    ];
+    const s = samples[i]!;
+    return {
+      ...d,
+      open: i === 0,
+      contributorId: contributor.id,
+      bottleUrl: s.url,
+      trueDistillery: s.distillery,
+      trueAge: s.age,
+      trueStrength: s.strength,
+    };
+  });
+
+  return {
+    id: "prufa",
+    members,
+    days,
+    reviews: {},
+    notesSelfScore: {},
+    finaleRevealed: false,
+    activeDate: days[0]?.date ?? null,
+  };
+}
+
+export function createDefaultBundle(): Bundle {
+  return {
+    version: 1,
+    nights: {
+      prufa: seedPrufaNight(),
+      live: emptyLiveNight(),
+    },
+    currentNight: "prufa",
+  };
+}

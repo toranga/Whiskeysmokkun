@@ -1,0 +1,798 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { LIVE_DATES } from "./constants";
+import { generatePassword, newId } from "./passwords";
+import { scoreReview } from "./scoring";
+import {
+  createStore,
+  nightOf,
+  readSession,
+  resetPrufa,
+  updateNight,
+  writeSession,
+  type StoreApi,
+} from "./store";
+import type {
+  Bundle,
+  DayPour,
+  Member,
+  NightId,
+  Review,
+  Session,
+} from "./types";
+import "./App.css";
+
+const store: StoreApi = createStore();
+
+function memberById(members: Member[], id: string) {
+  return members.find((m) => m.id === id);
+}
+
+export default function App() {
+  const [bundle, setBundle] = useState<Bundle>(() => store.getBundle());
+  const [session, setSession] = useState<Session | null>(() => readSession());
+  const [tab, setTab] = useState<"smakka" | "stjorna">("smakka");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+
+  useEffect(() => store.subscribe(setBundle), []);
+
+  const save = async (next: Bundle) => {
+    await store.setBundle(next);
+    setBundle(next);
+  };
+
+  const night = nightOf(bundle);
+  const me = session
+    ? memberById(night.members, session.memberId)
+    : undefined;
+
+  // Drop stale session if night/member mismatch
+  useEffect(() => {
+    if (!session) return;
+    const n = bundle.nights[session.nightId];
+    const m = n?.members.find((x) => x.id === session.memberId);
+    if (!m || session.nightId !== bundle.currentNight) {
+      writeSession(null);
+      setSession(null);
+    }
+  }, [bundle, session]);
+
+  const login = () => {
+    setLoginError("");
+    const m = night.members.find(
+      (x) =>
+        x.name.toLowerCase() === name.trim().toLowerCase() &&
+        x.password === password.trim(),
+    );
+    if (!m) {
+      setLoginError("Rangur aðgangur. Athugaðu nafn og lykilorð.");
+      return;
+    }
+    const s: Session = { memberId: m.id, nightId: bundle.currentNight };
+    writeSession(s);
+    setSession(s);
+    setPassword("");
+  };
+
+  const logout = () => {
+    writeSession(null);
+    setSession(null);
+  };
+
+  if (!me) {
+    return (
+      <Shell bundle={bundle} usingSupabase={store.usingSupabase}>
+        <section className="panel login">
+          <p className="lede">
+            Desemberkalendari Viskímenna — giskaðu á flöskuna í hettuglasi dagsins.
+          </p>
+          <label>
+            Nafn
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="username"
+            />
+          </label>
+          <label>
+            Lykilorð
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              onKeyDown={(e) => e.key === "Enter" && login()}
+            />
+          </label>
+          {loginError && <p className="error">{loginError}</p>}
+          <button type="button" className="btn primary" onClick={login}>
+            Skrá inn
+          </button>
+          {bundle.currentNight === "prufa" && (
+            <p className="hint">
+              Prufa: stjóri er <strong>Stjóri</strong> / <strong>eik-glod</strong>
+            </p>
+          )}
+          {night.members.length === 0 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                const host = {
+                  id: newId(),
+                  name: name.trim() || "Stjóri",
+                  password: password.trim() || generatePassword(),
+                  isSuperuser: true,
+                };
+                const next = updateNight(bundle, night.id, (n) => ({
+                  ...n,
+                  members: [host],
+                }));
+                await save(next);
+                const s = { memberId: host.id, nightId: bundle.currentNight };
+                writeSession(s);
+                setSession(s);
+                setPassword(host.password);
+              }}
+            >
+              Stofna stjóra fyrir þetta umhverfi
+            </button>
+          )}
+        </section>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell
+      bundle={bundle}
+      usingSupabase={store.usingSupabase}
+      me={me}
+      onLogout={logout}
+    >
+      <nav className="tabs" aria-label="Flakar">
+        <button
+          type="button"
+          className={tab === "smakka" ? "active" : ""}
+          onClick={() => setTab("smakka")}
+        >
+          Smakka
+        </button>
+        {me.isSuperuser && (
+          <button
+            type="button"
+            className={tab === "stjorna" ? "active" : ""}
+            onClick={() => setTab("stjorna")}
+          >
+            Stjórna
+          </button>
+        )}
+      </nav>
+
+      {tab === "smakka" ? (
+        <Smakka
+          bundle={bundle}
+          me={me}
+          onSave={save}
+        />
+      ) : (
+        <Stjorna bundle={bundle} onSave={save} />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({
+  bundle,
+  usingSupabase,
+  me,
+  onLogout,
+  children,
+}: {
+  bundle: Bundle;
+  usingSupabase: boolean;
+  me?: Member;
+  onLogout?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="app">
+      <div className="bg" aria-hidden />
+      <header className="top">
+        <div>
+          <p className="brand">Viskímenn</p>
+          <p className="sub">Aðventuskalendari</p>
+        </div>
+        <div className="top-right">
+          {bundle.currentNight === "prufa" && (
+            <span className="badge">PRUFA</span>
+          )}
+          {me && (
+            <button type="button" className="linkish" onClick={onLogout}>
+              {me.name} · Útskrá
+            </button>
+          )}
+        </div>
+      </header>
+      <main>{children}</main>
+      <footer className="foot">
+        {usingSupabase
+          ? "Tengt Supabase (beinar uppfærslur)"
+          : "Staðbundið + samstilling milli flipa (bættu við Supabase fyrir síma)"}
+      </footer>
+    </div>
+  );
+}
+
+function Smakka({
+  bundle,
+  me,
+  onSave,
+}: {
+  bundle: Bundle;
+  me: Member;
+  onSave: (b: Bundle) => Promise<void>;
+}) {
+  const night = nightOf(bundle);
+  const openDays = night.days.filter((d) => d.open);
+  const active =
+    night.days.find((d) => d.date === night.activeDate) ??
+    openDays[0] ??
+    null;
+
+  const [draft, setDraft] = useState<Review>(() => emptyReview());
+  const myReview =
+    active && night.reviews[String(active.date)]?.[me.id];
+
+  useEffect(() => {
+    if (myReview) setDraft(myReview);
+    else setDraft(emptyReview());
+  }, [active?.date, myReview]);
+
+  const peers = useMemo(() => {
+    if (!active || !myReview) return [];
+    const map = night.reviews[String(active.date)] ?? {};
+    return Object.entries(map)
+      .filter(([id]) => id !== me.id)
+      .map(([id, r]) => ({
+        member: memberById(night.members, id),
+        review: r,
+      }));
+  }, [active, myReview, night, me.id]);
+
+  const submit = async () => {
+    if (!active) return;
+    const key = String(active.date);
+    const review: Review = {
+      ...draft,
+      submittedAt: new Date().toISOString(),
+    };
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        reviews: {
+          ...n.reviews,
+          [key]: { ...(n.reviews[key] ?? {}), [me.id]: review },
+        },
+      })),
+    );
+  };
+
+  if (night.finaleRevealed) {
+    return (
+      <FinaleView bundle={bundle} me={me} onSave={onSave} />
+    );
+  }
+
+  return (
+    <section className="stack">
+      <div className="day-pills">
+        {night.days.map((d) => (
+          <button
+            key={d.date}
+            type="button"
+            className={
+              "pill" +
+              (d.date === active?.date ? " on" : "") +
+              (d.open ? " open" : "")
+            }
+            disabled={!d.open}
+            onClick={() =>
+              onSave(
+                updateNight(bundle, night.id, (n) => ({
+                  ...n,
+                  activeDate: d.date,
+                })),
+              )
+            }
+          >
+            {d.date}.
+          </button>
+        ))}
+      </div>
+
+      {!active ? (
+        <p className="lede">Enginn dagur er opinn enn. Stjóri opnar hettuglös.</p>
+      ) : (
+        <>
+          <h2 className="h2">Dagur {active.date}</h2>
+          <div className="form-grid">
+            <label>
+              Brugghús
+              <input
+                value={draft.distillery}
+                onChange={(e) =>
+                  setDraft({ ...draft, distillery: e.target.value })
+                }
+                disabled={Boolean(myReview)}
+              />
+            </label>
+            <label>
+              Aldur
+              <input
+                value={draft.age}
+                onChange={(e) => setDraft({ ...draft, age: e.target.value })}
+                placeholder="t.d. 12 eða NAS"
+                disabled={Boolean(myReview)}
+              />
+            </label>
+            <label>
+              Styrkur %
+              <input
+                value={draft.strength}
+                onChange={(e) =>
+                  setDraft({ ...draft, strength: e.target.value })
+                }
+                disabled={Boolean(myReview)}
+              />
+            </label>
+            <label>
+              Framlagandi
+              <select
+                value={draft.contributorId}
+                onChange={(e) =>
+                  setDraft({ ...draft, contributorId: e.target.value })
+                }
+                disabled={Boolean(myReview)}
+              >
+                <option value="">— velja —</option>
+                {night.members
+                  .filter((m) => !m.isSuperuser)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="full">
+              Bragðnótur
+              <textarea
+                rows={3}
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                disabled={Boolean(myReview)}
+              />
+            </label>
+          </div>
+          {!myReview ? (
+            <button type="button" className="btn primary sticky" onClick={submit}>
+              Senda gisk
+            </button>
+          ) : (
+            <p className="ok">Gisk skráð — hér koma félagar jafnóðum.</p>
+          )}
+
+          {myReview && (
+            <div className="peers">
+              <h3>Félagar</h3>
+              {peers.length === 0 && (
+                <p className="hint">Engin önnur gisk enn.</p>
+              )}
+              {peers.map(({ member, review }) => (
+                <article key={member?.id ?? review.submittedAt} className="peer">
+                  <h4>{member?.name ?? "?"}</h4>
+                  <p>
+                    {review.distillery} · {review.age} · {review.strength}%
+                  </p>
+                  <p>
+                    Framlagandi:{" "}
+                    {memberById(night.members, review.contributorId)?.name ??
+                      "—"}
+                  </p>
+                  <p className="notes">{review.notes}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function emptyReview(): Review {
+  return {
+    distillery: "",
+    age: "",
+    strength: "",
+    notes: "",
+    contributorId: "",
+    submittedAt: "",
+  };
+}
+
+function FinaleView({
+  bundle,
+  me,
+  onSave,
+}: {
+  bundle: Bundle;
+  me: Member;
+  onSave: (b: Bundle) => Promise<void>;
+}) {
+  const night = nightOf(bundle);
+
+  const toggleNote = async (date: number, on: boolean) => {
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        notesSelfScore: {
+          ...n.notesSelfScore,
+          [me.id]: {
+            ...(n.notesSelfScore[me.id] ?? {}),
+            [String(date)]: on,
+          },
+        },
+      })),
+    );
+  };
+
+  const board = night.members
+    .map((m) => {
+      let total = 0;
+      for (const day of night.days) {
+        const r = night.reviews[String(day.date)]?.[m.id];
+        if (!r) continue;
+        const notesOn = Boolean(night.notesSelfScore[m.id]?.[String(day.date)]);
+        total += scoreReview(r, day, notesOn).total;
+      }
+      return { member: m, total };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  return (
+    <section className="stack">
+      <h2 className="h2">Úrslit — stóra finalið</h2>
+      <p className="lede">
+        Skoðaðu flöskulinka, berðu saman nótur og merktu +1 fyrir hvern dag sem
+        þú náðir nótunum.
+      </p>
+
+      {night.days.map((day) => {
+        const r = night.reviews[String(day.date)]?.[me.id];
+        const notesOn = Boolean(
+          night.notesSelfScore[me.id]?.[String(day.date)],
+        );
+        const score = r ? scoreReview(r, day, notesOn) : null;
+        const contributor = memberById(night.members, day.contributorId);
+        return (
+          <article key={day.date} className="reveal-card">
+            <h3>Dagur {day.date}</h3>
+            <p>
+              <strong>{day.trueDistillery}</strong> · {day.trueAge} ·{" "}
+              {day.trueStrength}%
+            </p>
+            <p>Framlagandi: {contributor?.name ?? "—"}</p>
+            {day.bottleUrl && (
+              <p>
+                <a href={day.bottleUrl} target="_blank" rel="noreferrer">
+                  Opna flöskusíðu
+                </a>
+              </p>
+            )}
+            {score && (
+              <p className="hint">
+                Sjálfvirk stig: {score.total - score.notes} · Nótur:{" "}
+                {score.notes}
+              </p>
+            )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={notesOn}
+                onChange={(e) => toggleNote(day.date, e.target.checked)}
+              />
+              Ég fékk nóturnar réttar (+1)
+            </label>
+          </article>
+        );
+      })}
+
+      <h3>Stigatafla</h3>
+      <ol className="board">
+        {board.map((row, i) => (
+          <li key={row.member.id}>
+            <span>
+              {i + 1}. {row.member.name}
+            </span>
+            <strong>{row.total}</strong>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Stjorna({
+  bundle,
+  onSave,
+}: {
+  bundle: Bundle;
+  onSave: (b: Bundle) => Promise<void>;
+}) {
+  const night = nightOf(bundle);
+  const [newName, setNewName] = useState("");
+
+  const switchNight = async (id: NightId) => {
+    writeSession(null);
+    await onSave({ ...bundle, currentNight: id });
+  };
+
+  const addMember = async () => {
+    const n = newName.trim();
+    if (!n) return;
+    const member: Member = {
+      id: newId(),
+      name: n,
+      password: generatePassword(),
+      isSuperuser: false,
+    };
+    await onSave(
+      updateNight(bundle, night.id, (nightState) => ({
+        ...nightState,
+        members: [...nightState.members, member],
+      })),
+    );
+    setNewName("");
+  };
+
+  const ensureHost = async () => {
+    if (night.members.some((m) => m.isSuperuser)) return;
+    const host: Member = {
+      id: newId(),
+      name: "Stjóri",
+      password: generatePassword(),
+      isSuperuser: true,
+    };
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: [host, ...n.members],
+      })),
+    );
+  };
+
+  const updateDay = async (date: number, patch: Partial<DayPour>) => {
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        days: n.days.map((d) => (d.date === date ? { ...d, ...patch } : d)),
+      })),
+    );
+  };
+
+  const regenPassword = async (id: string) => {
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: n.members.map((m) =>
+          m.id === id ? { ...m, password: generatePassword() } : m,
+        ),
+      })),
+    );
+  };
+
+  return (
+    <section className="stack">
+      <h2 className="h2">Stjórnborð</h2>
+
+      <div className="switch">
+        <span>Umhverfi</span>
+        <button
+          type="button"
+          className={bundle.currentNight === "prufa" ? "active" : ""}
+          onClick={() => switchNight("prufa")}
+        >
+          Prufa
+        </button>
+        <button
+          type="button"
+          className={bundle.currentNight === "live" ? "active" : ""}
+          onClick={() => switchNight("live")}
+        >
+          Live
+        </button>
+      </div>
+
+      {bundle.currentNight === "prufa" && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => onSave(resetPrufa(bundle))}
+        >
+          Endurstilla prufugögn
+        </button>
+      )}
+
+      {!night.members.some((m) => m.isSuperuser) && (
+        <button type="button" className="btn primary" onClick={ensureHost}>
+          Búa til stjóra
+        </button>
+      )}
+
+      <h3>Meðlimir</h3>
+      <div className="row">
+        <input
+          placeholder="Nafn"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+        <button type="button" className="btn" onClick={addMember}>
+          Bæta við + lykilorð
+        </button>
+      </div>
+      <ul className="member-list">
+        {night.members.map((m) => (
+          <li key={m.id}>
+            <div>
+              <strong>
+                {m.name}
+                {m.isSuperuser ? " (stjóri)" : ""}
+              </strong>
+              <code>{m.password}</code>
+            </div>
+            {!m.isSuperuser && (
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => regenPassword(m.id)}
+              >
+                Nýtt lykilorð
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <h3>Dagar / hettuglös</h3>
+      {night.days.map((day) => (
+        <details key={day.date} className="day-edit">
+          <summary>
+            Dagur {day.date}
+            {day.open ? " · opið" : ""}
+            {day.trueDistillery ? ` · ${day.trueDistillery}` : ""}
+          </summary>
+          <div className="form-grid">
+            <label className="check full">
+              <input
+                type="checkbox"
+                checked={day.open}
+                onChange={(e) => updateDay(day.date, { open: e.target.checked })}
+              />
+              Opið til að giska
+            </label>
+            <label>
+              Framlagandi
+              <select
+                value={day.contributorId}
+                onChange={(e) =>
+                  updateDay(day.date, { contributorId: e.target.value })
+                }
+              >
+                <option value="">—</option>
+                {night.members
+                  .filter((m) => !m.isSuperuser)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="full">
+              Vefslóð flösku
+              <input
+                value={day.bottleUrl}
+                onChange={(e) =>
+                  updateDay(day.date, { bottleUrl: e.target.value })
+                }
+                placeholder="https://…"
+              />
+            </label>
+            <label>
+              Brugghús (satt)
+              <input
+                value={day.trueDistillery}
+                onChange={(e) =>
+                  updateDay(day.date, { trueDistillery: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Aldur
+              <input
+                value={day.trueAge}
+                onChange={(e) => updateDay(day.date, { trueAge: e.target.value })}
+              />
+            </label>
+            <label>
+              Styrkur
+              <input
+                value={day.trueStrength}
+                onChange={(e) =>
+                  updateDay(day.date, { trueStrength: e.target.value })
+                }
+              />
+            </label>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                onSave(
+                  updateNight(bundle, night.id, (n) => ({
+                    ...n,
+                    activeDate: day.date,
+                    days: n.days.map((d) =>
+                      d.date === day.date ? { ...d, open: true } : d,
+                    ),
+                  })),
+                )
+              }
+            >
+              Setja sem virkan dag
+            </button>
+          </div>
+        </details>
+      ))}
+
+      {bundle.currentNight === "live" &&
+        night.days.length !== LIVE_DATES.length && (
+          <p className="error">Live ætti að hafa 16 daga.</p>
+        )}
+
+      <h3>Finale</h3>
+      <button
+        type="button"
+        className="btn primary"
+        onClick={() =>
+          onSave(
+            updateNight(bundle, night.id, (n) => ({
+              ...n,
+              finaleRevealed: true,
+            })),
+          )
+        }
+      >
+        Opna stóra finalið (allar flöskur)
+      </button>
+      {night.finaleRevealed && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            onSave(
+              updateNight(bundle, night.id, (n) => ({
+                ...n,
+                finaleRevealed: false,
+              })),
+            )
+          }
+        >
+          Loka finale aftur
+        </button>
+      )}
+    </section>
+  );
+}
