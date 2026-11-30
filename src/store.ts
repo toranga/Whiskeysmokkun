@@ -1,4 +1,3 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHANNEL_NAME, SESSION_KEY, STORAGE_KEY } from "./constants";
 import {
   createDefaultBundle,
@@ -6,21 +5,8 @@ import {
   ensureLiveHost,
   seedPrufaNight,
 } from "./seed";
+import { getSupabase } from "./supabaseClient";
 import type { Bundle, Night, NightId, Session } from "./types";
-
-function supabaseConfigured(): boolean {
-  return Boolean(
-    import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY,
-  );
-}
-
-function getSupabase(): SupabaseClient | null {
-  if (!supabaseConfigured()) return null;
-  return createClient(
-    import.meta.env.VITE_SUPABASE_URL as string,
-    import.meta.env.VITE_SUPABASE_ANON_KEY as string,
-  );
-}
 
 function readLocal(): Bundle {
   try {

@@ -15,3 +15,8 @@ export const LIVE_HOST_PASSWORD = "torf-logi";
 export const STORAGE_KEY = "viskimen-advent-v1";
 export const SESSION_KEY = "viskimen-session-v1";
 export const CHANNEL_NAME = "viskimen-advent-sync";
+
+/** Discord server (guild) snowflake — members must belong to this server. */
+export const DISCORD_GUILD_ID = String(
+  import.meta.env.VITE_DISCORD_GUILD_ID ?? "",
+).trim();

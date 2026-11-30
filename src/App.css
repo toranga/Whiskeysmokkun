@@ -316,6 +316,25 @@ textarea { min-height: 5.5rem; resize: vertical; }
   margin-top: 0.75rem;
 }
 
+.discord-login {
+  width: 100%;
+}
+
+.password-fallback {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+  color: var(--muted);
+}
+.password-fallback summary {
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+.password-fallback label {
+  margin-top: 0.5rem;
+}
+
 .check {
   flex-direction: row;
   align-items: center;

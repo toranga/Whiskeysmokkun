@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
+import {
+  discordLoginEnabled,
+  signOutDiscord,
+  startDiscordLogin,
+  tryCompleteDiscordLogin,
+} from "./discordAuth";
 import { generatePassword, newId } from "./passwords";
 import {
   formatDiscordNudge,
@@ -54,6 +60,7 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [discordBusy, setDiscordBusy] = useState(false);
 
   useEffect(() => store.subscribe(setBundle), []);
 
@@ -87,6 +94,40 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
     }
   }, [bundle, session]);
 
+  // Finish Discord OAuth after redirect (or restore linked Discord session)
+  useEffect(() => {
+    if (!discordLoginEnabled()) return;
+    if (session) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        setDiscordBusy(true);
+        const member = await tryCompleteDiscordLogin(
+          store.getBundle(),
+          forcedNight,
+          save,
+        );
+        if (cancelled || !member) return;
+        const s: Session = {
+          memberId: member.id,
+          nightId: forcedNight,
+        };
+        writeSession(s);
+        setSession(s);
+        setLoginError("");
+      } catch (err) {
+        if (!cancelled) {
+          setLoginError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (!cancelled) setDiscordBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [forcedNight]);
+
   const login = () => {
     setLoginError("");
     const m = night.members.find(
@@ -104,9 +145,21 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
     setPassword("");
   };
 
+  const loginWithDiscord = async () => {
+    setLoginError("");
+    setDiscordBusy(true);
+    try {
+      await startDiscordLogin(forcedNight);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : String(err));
+      setDiscordBusy(false);
+    }
+  };
+
   const logout = () => {
     writeSession(null);
     setSession(null);
+    void signOutDiscord();
   };
 
   if (!me) {
@@ -118,61 +171,89 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
               ? "Prufusíða Viskímanna — æfðu gisk og stjórnun áður en Live byrjar."
               : "Desemberdagatal Viskímanna — giskaðu á innihaldið í Drammglasi dagsins."}
           </p>
-          <label>
-            Nafn
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="username"
-            />
-          </label>
-          <label>
-            Lykilorð
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              onKeyDown={(e) => e.key === "Enter" && login()}
-            />
-          </label>
+          {discordLoginEnabled() ? (
+            <>
+              <button
+                type="button"
+                className="btn primary discord-login"
+                disabled={discordBusy}
+                onClick={() => void loginWithDiscord()}
+              >
+                {discordBusy ? "Athuga Discord…" : "Skrá inn með Discord"}
+              </button>
+              <p className="hint">
+                Aðgangur er bundinn Discord-server Viskímanna — ekkert
+                lykilorð þarf.
+              </p>
+            </>
+          ) : (
+            <p className="hint">
+              Discord-innskráning virkjast þegar{" "}
+              <code>VITE_DISCORD_GUILD_ID</code> er sett og Discord provider er
+              virkur í Supabase Auth.
+            </p>
+          )}
           {loginError && <p className="error">{loginError}</p>}
-          <button type="button" className="btn primary" onClick={login}>
-            Skrá inn
-          </button>
+          <details className="password-fallback">
+            <summary>Stjórnandi / lykilorð</summary>
+            <label>
+              Nafn
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="username"
+              />
+            </label>
+            <label>
+              Lykilorð
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                onKeyDown={(e) => e.key === "Enter" && login()}
+              />
+            </label>
+            <button type="button" className="btn" onClick={login}>
+              Skrá inn með lykilorði
+            </button>
+            {night.members.length === 0 && (
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  const host = {
+                    id: newId(),
+                    name: name.trim() || "Stjóri",
+                    password:
+                      night.id === "live"
+                        ? LIVE_HOST_PASSWORD
+                        : password.trim() || generatePassword(),
+                    isSuperuser: true,
+                  };
+                  const next = updateNight(bundle, night.id, (n) => ({
+                    ...n,
+                    members: [host],
+                  }));
+                  await save(next);
+                  const s = {
+                    memberId: host.id,
+                    nightId: bundle.currentNight,
+                  };
+                  writeSession(s);
+                  setSession(s);
+                  setPassword(host.password);
+                }}
+              >
+                Stofna stjóra fyrir þetta umhverfi
+              </button>
+            )}
+          </details>
           {forcedNight === "prufa" && (
             <p className="hint">
               Live-síða:{" "}
               <a href={`${import.meta.env.BASE_URL}`}>opna Live</a>
             </p>
-          )}
-          {night.members.length === 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={async () => {
-                const host = {
-                  id: newId(),
-                  name: name.trim() || "Stjóri",
-                  password:
-                    night.id === "live"
-                      ? LIVE_HOST_PASSWORD
-                      : password.trim() || generatePassword(),
-                  isSuperuser: true,
-                };
-                const next = updateNight(bundle, night.id, (n) => ({
-                  ...n,
-                  members: [host],
-                }));
-                await save(next);
-                const s = { memberId: host.id, nightId: bundle.currentNight };
-                writeSession(s);
-                setSession(s);
-                setPassword(host.password);
-              }}
-            >
-              Stofna stjóra fyrir þetta umhverfi
-            </button>
           )}
         </section>
       </Shell>
