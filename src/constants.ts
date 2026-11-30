@@ -6,6 +6,12 @@ export const LIVE_DATES = [
 /** Smaller set for prufa seed */
 export const PRUFA_DATES = [1, 2, 4, 5] as const;
 
+/** Prufa host password (seed only — not shown on login) */
+export const PRUFA_HOST_PASSWORD = "eik-glod";
+
+/** Live host password — different from prufa (not shown on login) */
+export const LIVE_HOST_PASSWORD = "torf-logi";
+
 export const STORAGE_KEY = "viskimen-advent-v1";
 export const SESSION_KEY = "viskimen-session-v1";
 export const CHANNEL_NAME = "viskimen-advent-sync";

@@ -1,6 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHANNEL_NAME, SESSION_KEY, STORAGE_KEY } from "./constants";
-import { createDefaultBundle, emptyLiveNight, seedPrufaNight } from "./seed";
+import {
+  createDefaultBundle,
+  emptyLiveNight,
+  ensureLiveHost,
+  seedPrufaNight,
+} from "./seed";
 import type { Bundle, Night, NightId, Session } from "./types";
 
 function supabaseConfigured(): boolean {
@@ -20,14 +25,14 @@ function getSupabase(): SupabaseClient | null {
 function readLocal(): Bundle {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultBundle();
+    if (!raw) return ensureLiveHost(createDefaultBundle());
     const parsed = JSON.parse(raw) as Bundle;
     if (parsed?.version !== 1 || !parsed.nights?.prufa || !parsed.nights?.live) {
-      return createDefaultBundle();
+      return ensureLiveHost(createDefaultBundle());
     }
-    return parsed;
+    return ensureLiveHost(parsed);
   } catch {
-    return createDefaultBundle();
+    return ensureLiveHost(createDefaultBundle());
   }
 }
 
@@ -59,6 +64,7 @@ export type StoreApi = {
 
 export function createStore(): StoreApi {
   let bundle = readLocal();
+  writeLocal(bundle); // persist live-host password migration
   const listeners = new Set<(b: Bundle) => void>();
   const channel =
     typeof BroadcastChannel !== "undefined"

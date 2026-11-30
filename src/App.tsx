@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { LIVE_DATES } from "./constants";
+import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
 import { generatePassword, newId } from "./passwords";
 import { scoreReview } from "./scoring";
 import {
@@ -117,7 +117,10 @@ export default function App() {
                 const host = {
                   id: newId(),
                   name: name.trim() || "Stjóri",
-                  password: password.trim() || generatePassword(),
+                  password:
+                    night.id === "live"
+                      ? LIVE_HOST_PASSWORD
+                      : password.trim() || generatePassword(),
                   isSuperuser: true,
                 };
                 const next = updateNight(bundle, night.id, (n) => ({
@@ -558,7 +561,8 @@ function Stjorna({
     const host: Member = {
       id: newId(),
       name: "Stjóri",
-      password: generatePassword(),
+      password:
+        night.id === "live" ? LIVE_HOST_PASSWORD : generatePassword(),
       isSuperuser: true,
     };
     await onSave(
