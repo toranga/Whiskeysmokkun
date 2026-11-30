@@ -40,28 +40,17 @@ async function startLocal(): Promise<PGlite> {
   return db;
 }
 
-async function seedIfNeeded(): Promise<void> {
-  const existing = await queryRaw<{ count: string }>(
-    "select count(*)::text as count from users",
-  );
-  if (Number(existing[0]?.count ?? 0) > 0) return;
-
-  await queryRaw(
-    `insert into users (username, display_name, pin, role)
-     values ($1, $2, $3, $4)`,
-    ["host", "The Host", "2024", "superuser"],
-  );
-
+async function ensureNightSettings(): Promise<void> {
   await queryRaw(
     `insert into night_settings (id, title, scores_revealed_at)
      values (1, $1, null)
      on conflict (id) do nothing`,
-    ["Whiskeysmokkun Christmas Night"],
+    ["Jólanótt Viskímanna"],
   );
 }
 
 async function ensureReady(): Promise<void> {
-  g.__whiskey_db_ready ??= seedIfNeeded().catch((error: unknown) => {
+  g.__whiskey_db_ready ??= ensureNightSettings().catch((error: unknown) => {
     g.__whiskey_db_ready = undefined;
     throw error;
   });

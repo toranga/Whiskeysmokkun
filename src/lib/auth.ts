@@ -1,15 +1,27 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { sql } from "./db";
+import { verifyPin } from "./pins";
+import { allowAttempt } from "./rate-limit";
 import type { Role, SessionUser } from "./types";
 
 const COOKIE = "ws_session";
 
+type GlobalSecret = { __whiskey_session_secret?: string };
+
 function secret(): string {
-  return (
-    process.env.SESSION_SECRET?.trim() ||
-    "whiskeysmokkun-local-dev-only-not-for-prod"
-  );
+  const fromEnv = process.env.SESSION_SECRET?.trim() ?? "";
+  if (fromEnv.length >= 16) return fromEnv;
+
+  // Published / hosted runtimes must inject SESSION_SECRET — never ship a fixed fallback.
+  if (process.env.CURSOR_APP_ID || process.env.VERCEL || process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required (min 16 characters)");
+  }
+
+  // Local-only: ephemeral random secret for this process (not a shipped constant).
+  const g = globalThis as typeof globalThis & GlobalSecret;
+  g.__whiskey_session_secret ??= randomBytes(32).toString("base64url");
+  return g.__whiskey_session_secret;
 }
 
 function sign(payload: string): string {
@@ -26,7 +38,12 @@ function decodeSession(token: string): number | null {
   if (parts.length !== 3) return null;
   const [userIdRaw, ts, sig] = parts;
   const payload = `${userIdRaw}.${ts}`;
-  const expected = sign(payload);
+  let expected: string;
+  try {
+    expected = sign(payload);
+  } catch {
+    return null;
+  }
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
@@ -95,10 +112,23 @@ export async function requireSuperuser(): Promise<SessionUser | Response> {
   return user;
 }
 
+export async function needsSetup(): Promise<boolean> {
+  const rows = await sql<{ count: string }>(
+    "select count(*)::text as count from users",
+  );
+  return Number(rows[0]?.count ?? 0) === 0;
+}
+
 export async function loginWithPin(
   username: string,
   pin: string,
+  clientKey = "anon",
 ): Promise<SessionUser | null> {
+  const key = `login:${clientKey}:${username.trim().toLowerCase()}`;
+  if (!allowAttempt(key, 8, 15 * 60 * 1000)) {
+    return null;
+  }
+
   const rows = await sql<{
     id: number;
     username: string;
@@ -110,7 +140,7 @@ export async function loginWithPin(
     [username.trim()],
   );
   const row = rows[0];
-  if (!row || row.pin !== pin.trim()) return null;
+  if (!row || !verifyPin(pin.trim(), row.pin)) return null;
   await createSession(row.id);
   return {
     id: row.id,

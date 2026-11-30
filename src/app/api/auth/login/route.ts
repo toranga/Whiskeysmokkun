@@ -1,8 +1,15 @@
-import { loginWithPin } from "@/lib/auth";
+import { loginWithPin, needsSetup } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (await needsSetup()) {
+    return Response.json(
+      { error: "setup required", needs_setup: true },
+      { status: 409, headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
   const body = (await request.json().catch(() => null)) as {
     username?: string;
     pin?: string;
@@ -13,7 +20,10 @@ export async function POST(request: Request) {
       { status: 400, headers: { "cache-control": "private, no-store" } },
     );
   }
-  const user = await loginWithPin(body.username, body.pin);
+
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const clientKey = forwarded || "local";
+  const user = await loginWithPin(body.username, body.pin, clientKey);
   if (!user) {
     return Response.json(
       { error: "invalid credentials" },

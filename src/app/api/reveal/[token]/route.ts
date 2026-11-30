@@ -1,3 +1,4 @@
+import { requireSuperuser } from "@/lib/auth";
 import { getRoundByRevealToken } from "@/lib/rounds";
 import { sql } from "@/lib/db";
 
@@ -6,6 +7,9 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ token: string }> };
 
 export async function GET(_request: Request, ctx: Ctx) {
+  const user = await requireSuperuser();
+  if (user instanceof Response) return user;
+
   const { token } = await ctx.params;
   const round = await getRoundByRevealToken(token);
   if (!round) {
@@ -31,6 +35,9 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function POST(_request: Request, ctx: Ctx) {
+  const user = await requireSuperuser();
+  if (user instanceof Response) return user;
+
   const { token } = await ctx.params;
   const round = await getRoundByRevealToken(token);
   if (!round) {

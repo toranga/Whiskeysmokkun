@@ -53,7 +53,7 @@ export function TasteClient({ user }: { user: User }) {
   const [board, setBoard] = useState<LeaderboardEntry[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [nightTitle, setNightTitle] = useState("Christmas Night");
+  const [nightTitle, setNightTitle] = useState("Jólanótt Viskímanna");
 
   const load = useCallback(async () => {
     const roundsRes = await fetch("/api/rounds");
@@ -62,7 +62,7 @@ export function TasteClient({ user }: { user: User }) {
       return;
     }
     const data = await roundsRes.json();
-    setNightTitle(data.night?.title ?? "Christmas Night");
+    setNightTitle(data.night?.title ?? "Jólanótt Viskímanna");
     setScoresRevealed(Boolean(data.night?.scores_revealed));
     setRounds(data.rounds ?? []);
     const aid = data.active_round_id as number | null;
@@ -127,13 +127,13 @@ export function TasteClient({ user }: { user: User }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error || "Could not save");
+        setMessage(data.error || "Gat ekki vistað");
         return;
       }
       setHasSubmitted(true);
       setPeers(data.peers);
       setPeersLocked(false);
-      setMessage("Saved. Peer notes unlocked for this round.");
+      setMessage("Vistað. Athugasemdir félaga opnaðar fyrir þessa umferð.");
       await load();
     } finally {
       setPending(false);
@@ -154,48 +154,46 @@ export function TasteClient({ user }: { user: User }) {
           <p className="font-display text-xs uppercase tracking-[0.3em] text-amber/80">
             {nightTitle}
           </p>
-          <h1 className="font-display mt-1 text-3xl text-candle sm:text-4xl">
-            Whiskeysmokkun
-          </h1>
-          <p className="mt-1 text-sm text-smoke">Signed in as {user.display_name}</p>
+          <h1 className="font-display mt-1 text-3xl text-candle sm:text-4xl">Viskímenn</h1>
+          <p className="mt-1 text-sm text-smoke">Skráð(ur) inn sem {user.display_name}</p>
         </div>
         <button className="btn btn-ghost" type="button" onClick={logout}>
-          Leave
+          Fara
         </button>
       </header>
 
       <section className="mx-auto mt-10 max-w-4xl">
         {!active ? (
           <div className="panel p-8">
-            <h2 className="font-display text-2xl">Waiting for the next pour</h2>
+            <h2 className="font-display text-2xl">Bíður eftir næstu hellingu</h2>
             <p className="mt-2 text-smoke">
-              The host has not opened an active round yet.
+              Gestgjafi hefur ekki opnað virka umferð enn.
             </p>
           </div>
         ) : (
           <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
             <form className="panel p-6 sm:p-8" onSubmit={onSubmit}>
               <p className="text-xs uppercase tracking-[0.2em] text-amber/75">
-                {active.is_active ? "Active round" : "Round"}
+                {active.is_active ? "Virk umferð" : "Umferð"}
               </p>
               <h2 className="font-display mt-2 text-3xl">{active.title}</h2>
               {active.bottle_revealed ? (
                 <div className="mt-4 border border-amber/30 bg-amber/10 p-4 text-sm">
-                  <p className="uppercase tracking-wider text-amber-soft">Revealed</p>
+                  <p className="uppercase tracking-wider text-amber-soft">Afhjúpað</p>
                   <p className="mt-2 font-display text-xl">
                     {active.true_distillery} · {active.true_age} · {active.true_strength}
                   </p>
                 </div>
               ) : (
                 <p className="mt-3 text-sm text-smoke">
-                  Blind pour — guess distillery, age, and strength. Notes unlock peer
-                  comparisons after you submit.
+                  Blind helling — giskaðu á destillerí, aldur og styrk. Athugasemdir opna
+                  samanburð við aðra eftir að þú sendir inn.
                 </p>
               )}
 
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
                 <label className="text-sm text-smoke sm:col-span-1">
-                  Distillery
+                  Destillerí
                   <input
                     className="field mt-2"
                     value={form.distillery}
@@ -207,7 +205,7 @@ export function TasteClient({ user }: { user: User }) {
                   />
                 </label>
                 <label className="text-sm text-smoke">
-                  Age
+                  Aldur
                   <input
                     className="field mt-2"
                     value={form.age}
@@ -217,7 +215,7 @@ export function TasteClient({ user }: { user: User }) {
                   />
                 </label>
                 <label className="text-sm text-smoke">
-                  Strength
+                  Styrkur
                   <input
                     className="field mt-2"
                     value={form.strength}
@@ -230,7 +228,7 @@ export function TasteClient({ user }: { user: User }) {
                 </label>
               </div>
               <label className="mt-4 block text-sm text-smoke">
-                Tasting notes
+                Bragðnótur
                 <textarea
                   className="field mt-2 min-h-28"
                   value={form.tasting_notes}
@@ -243,21 +241,21 @@ export function TasteClient({ user }: { user: User }) {
               {!active.bottle_revealed ? (
                 <button className="btn btn-primary mt-6" type="submit" disabled={pending}>
                   {pending
-                    ? "Saving…"
+                    ? "Vista…"
                     : hasSubmitted
-                      ? "Update my tasting"
-                      : "Submit tasting"}
+                      ? "Uppfæra smökkun"
+                      : "Senda smökkun"}
                 </button>
               ) : null}
               {message ? <p className="mt-3 text-sm text-amber-soft">{message}</p> : null}
             </form>
 
             <aside className="panel p-6 sm:p-8">
-              <h3 className="font-display text-2xl">The room</h3>
+              <h3 className="font-display text-2xl">Salurinn</h3>
               {peersLocked ? (
                 <p className="mt-3 text-sm text-smoke">
-                  Submit your own tasting to see what everyone else wrote for this
-                  round.
+                  Sendu inn þína eigin smökkun til að sjá hvað aðrir skrifuðu fyrir þessa
+                  umferð.
                 </p>
               ) : (
                 <ul className="mt-4 space-y-4">
@@ -270,7 +268,7 @@ export function TasteClient({ user }: { user: User }) {
                         {p.display_name}
                         {p.is_self ? (
                           <span className="ml-2 text-xs uppercase tracking-wider text-amber">
-                            you
+                            þú
                           </span>
                         ) : null}
                       </p>
@@ -289,10 +287,10 @@ export function TasteClient({ user }: { user: User }) {
         )}
 
         <section className="panel mt-8 p-6 sm:p-8">
-          <h3 className="font-display text-2xl">Night leaderboard</h3>
+          <h3 className="font-display text-2xl">Stigatafla næturinnar</h3>
           {!scoresRevealed || !board ? (
             <p className="mt-3 text-sm text-smoke">
-              Scores stay sealed until the host reveals them at the end of the night.
+              Stigin eru innsigluð þar til gestgjafi afhjúpar þau í lok næturinnar.
             </p>
           ) : (
             <ol className="mt-4 space-y-2">
@@ -305,9 +303,7 @@ export function TasteClient({ user }: { user: User }) {
                     <span className="mr-3 text-amber/70">{i + 1}.</span>
                     {row.display_name}
                   </span>
-                  <span className="font-display text-xl text-amber-soft">
-                    {row.total}
-                  </span>
+                  <span className="font-display text-xl text-amber-soft">{row.total}</span>
                 </li>
               ))}
             </ol>
@@ -316,20 +312,18 @@ export function TasteClient({ user }: { user: User }) {
 
         {rounds.length > 0 ? (
           <section className="mt-8">
-            <h3 className="font-display text-xl text-smoke">All rounds</h3>
+            <h3 className="font-display text-xl text-smoke">Allar umferðir</h3>
             <ul className="mt-3 space-y-2 text-sm">
               {rounds.map((r) => (
                 <li key={r.id} className="flex flex-wrap gap-2 text-candle/85">
                   <span>{r.title}</span>
-                  {r.is_active ? (
-                    <span className="text-amber">· pouring</span>
-                  ) : null}
+                  {r.is_active ? <span className="text-amber">· í hellingu</span> : null}
                   {r.bottle_revealed ? (
                     <span className="text-amber-soft">
                       · {r.true_distillery} / {r.true_age} / {r.true_strength}
                     </span>
                   ) : (
-                    <span className="text-smoke">· still blind</span>
+                    <span className="text-smoke">· enn blind</span>
                   )}
                 </li>
               ))}

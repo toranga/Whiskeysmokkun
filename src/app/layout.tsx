@@ -15,8 +15,9 @@ const body = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "Whiskeysmokkun",
-  description: "Christmas whiskey tasting — blind rounds, peer notes, night leaderboard.",
+  title: "Viskímenn",
+  description:
+    "Jólasmökkun viskís — blindar umferðir, athugasemdir félaga og stigatafla næturinnar.",
 };
 
 export default function RootLayout({
@@ -25,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="is">
       <body className={`${display.variable} ${body.variable} antialiased`}>
         {children}
       </body>

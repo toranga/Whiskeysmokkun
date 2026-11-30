@@ -23,12 +23,11 @@ export async function POST(request: Request) {
     names?: string[];
   } | null;
 
-  const names =
-    body?.names?.length
-      ? body.names
-      : body?.name
-        ? [body.name]
-        : [];
+  const names = body?.names?.length
+    ? body.names
+    : body?.name
+      ? [body.name]
+      : [];
 
   if (names.length === 0) {
     return Response.json(

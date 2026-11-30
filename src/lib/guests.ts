@@ -1,10 +1,18 @@
 import { sql } from "./db";
 import { generatePartyCode, slugUsername } from "./party-code";
+import { hashPin } from "./pins";
 import type { GuestWithCode } from "./types";
 
-export async function listGuests(): Promise<GuestWithCode[]> {
-  return sql<GuestWithCode>(
-    `select id, username, display_name, pin, role
+export type GuestPublic = {
+  id: number;
+  username: string;
+  display_name: string;
+  role: "taster";
+};
+
+export async function listGuests(): Promise<GuestPublic[]> {
+  return sql<GuestPublic>(
+    `select id, username, display_name, role
      from users
      where role = 'taster'
      order by display_name asc, id asc`,
@@ -28,18 +36,22 @@ export async function createGuest(displayName: string): Promise<GuestWithCode> {
   if (!name) throw new Error("display name required");
   const username = await uniqueUsername(name);
   const pin = generatePartyCode();
-  const rows = await sql<GuestWithCode>(
+  const rows = await sql<{
+    id: number;
+    username: string;
+    display_name: string;
+    role: "taster";
+  }>(
     `insert into users (username, display_name, pin, role)
      values ($1, $2, $3, 'taster')
-     returning id, username, display_name, pin, role`,
-    [username, name, pin],
+     returning id, username, display_name, role`,
+    [username, name, hashPin(pin)],
   );
-  return rows[0]!;
+  const row = rows[0]!;
+  return { ...row, pin };
 }
 
-export async function createGuests(
-  names: string[],
-): Promise<GuestWithCode[]> {
+export async function createGuests(names: string[]): Promise<GuestWithCode[]> {
   const created: GuestWithCode[] = [];
   for (const name of names) {
     const trimmed = name.trim();
@@ -53,11 +65,18 @@ export async function regenerateGuestCode(
   id: number,
 ): Promise<GuestWithCode | null> {
   const pin = generatePartyCode();
-  const rows = await sql<GuestWithCode>(
+  const rows = await sql<{
+    id: number;
+    username: string;
+    display_name: string;
+    role: "taster";
+  }>(
     `update users set pin = $2
      where id = $1 and role = 'taster'
-     returning id, username, display_name, pin, role`,
-    [id, pin],
+     returning id, username, display_name, role`,
+    [id, hashPin(pin)],
   );
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  return { ...row, pin };
 }

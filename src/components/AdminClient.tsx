@@ -14,7 +14,7 @@ type Guest = {
   id: number;
   username: string;
   display_name: string;
-  pin: string;
+  pin?: string;
 };
 
 type Round = {
@@ -37,6 +37,7 @@ type LeaderboardEntry = {
 export function AdminClient({ user }: { user: User }) {
   const router = useRouter();
   const [guests, setGuests] = useState<Guest[]>([]);
+  const [knownPins, setKnownPins] = useState<Record<number, string>>({});
   const [rounds, setRounds] = useState<Round[]>([]);
   const [guestNames, setGuestNames] = useState("");
   const [roundForm, setRoundForm] = useState({
@@ -86,7 +87,7 @@ export function AdminClient({ user }: { user: User }) {
       setCopied(label);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      setMessage("Clipboard unavailable — select and copy manually.");
+      setMessage("Klemmuspjaldið er ekki tiltækt — afritaðu handvirkt.");
     }
   }
 
@@ -107,11 +108,21 @@ export function AdminClient({ user }: { user: User }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error || "Could not create guests");
+        setMessage(data.error || "Gat ekki stofnað gesti");
         return;
       }
+      const created = (data.guests ?? []) as Guest[];
+      setKnownPins((prev) => {
+        const next = { ...prev };
+        for (const g of created) {
+          if (g.pin) next[g.id] = g.pin;
+        }
+        return next;
+      });
       setGuestNames("");
-      setMessage(`Created ${data.guests.length} guest(s) with party codes.`);
+      setMessage(
+        `Stofnaði ${created.length} gest(i). Afritaðu kóðana núna — þeir birtast aðeins við stofnun/endurnýjun.`,
+      );
       await load();
     } finally {
       setPending(false);
@@ -121,7 +132,12 @@ export function AdminClient({ user }: { user: User }) {
   async function regenerate(id: number) {
     setPending(true);
     try {
-      await fetch(`/api/guests/${id}/regenerate`, { method: "POST" });
+      const res = await fetch(`/api/guests/${id}/regenerate`, { method: "POST" });
+      const data = await res.json();
+      if (res.ok && data.guest?.pin) {
+        setKnownPins((prev) => ({ ...prev, [id]: data.guest.pin }));
+        setMessage(`Nýr kóði fyrir ${data.guest.display_name}: ${data.guest.pin}`);
+      }
       await load();
     } finally {
       setPending(false);
@@ -140,7 +156,7 @@ export function AdminClient({ user }: { user: User }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error || "Could not create round");
+        setMessage(data.error || "Gat ekki stofnað umferð");
         return;
       }
       setRoundForm({
@@ -151,7 +167,7 @@ export function AdminClient({ user }: { user: User }) {
         activate: true,
       });
       const link = `${origin}/reveal/${data.round.reveal_token}`;
-      setMessage(`Round created. Reveal link ready: ${link}`);
+      setMessage(`Umferð stofnuð. Afhjúpunartengill (krefst innskráningar gestgjafa): ${link}`);
       await load();
     } finally {
       setPending(false);
@@ -176,7 +192,7 @@ export function AdminClient({ user }: { user: User }) {
     setPending(true);
     try {
       await fetch("/api/night/reveal-scores", { method: "POST" });
-      setMessage("Night scores revealed to everyone.");
+      setMessage("Stigatafla næturinnar afhjúpuð fyrir alla.");
       await load();
     } finally {
       setPending(false);
@@ -190,7 +206,10 @@ export function AdminClient({ user }: { user: User }) {
   }
 
   const guestSheet = guests
-    .map((g) => `${g.display_name}\t${g.username}\t${g.pin}`)
+    .map((g) => {
+      const pin = knownPins[g.id] ?? "(endurnýjaðu kóða)";
+      return `${g.display_name}\t${g.username}\t${pin}`;
+    })
     .join("\n");
 
   return (
@@ -199,15 +218,13 @@ export function AdminClient({ user }: { user: User }) {
       <header className="mx-auto flex max-w-5xl items-start justify-between gap-4">
         <div>
           <p className="font-display text-xs uppercase tracking-[0.3em] text-amber/80">
-            Host desk
+            Borð gestgjafa
           </p>
-          <h1 className="font-display mt-1 text-3xl text-candle sm:text-4xl">
-            Whiskeysmokkun
-          </h1>
+          <h1 className="font-display mt-1 text-3xl text-candle sm:text-4xl">Viskímenn</h1>
           <p className="mt-1 text-sm text-smoke">{user.display_name}</p>
         </div>
         <button className="btn btn-ghost" type="button" onClick={logout}>
-          Leave
+          Fara
         </button>
       </header>
 
@@ -215,25 +232,26 @@ export function AdminClient({ user }: { user: User }) {
         <p className="mx-auto mt-6 max-w-5xl text-sm text-amber-soft">{message}</p>
       ) : null}
       {copied ? (
-        <p className="mx-auto mt-2 max-w-5xl text-sm text-smoke">Copied {copied}</p>
+        <p className="mx-auto mt-2 max-w-5xl text-sm text-smoke">Afritað: {copied}</p>
       ) : null}
 
       <div className="mx-auto mt-8 grid max-w-5xl gap-8 lg:grid-cols-2">
         <section className="panel p-6 sm:p-8">
-          <h2 className="font-display text-2xl">Guests & party codes</h2>
+          <h2 className="font-display text-2xl">Gestir og aðgangskóðar</h2>
           <p className="mt-2 text-sm text-smoke">
-            Add names (one per line). Each gets a short say-aloud code like{" "}
-            <span className="text-amber-soft">ember-oak</span>.
+            Bættu við nöfnum (eitt í línu). Hver fær stuttan kóða eins og{" "}
+            <span className="text-amber-soft">glod-eik</span>. Kóðar eru aðeins sýndir við
+            stofnun eða endurnýjun.
           </p>
           <form className="mt-4" onSubmit={createGuests}>
             <textarea
               className="field min-h-28"
-              placeholder={"Holly\nSvavar\nPine Smoke"}
+              placeholder={"Holly\nSvavar\nJóhanna"}
               value={guestNames}
               onChange={(e) => setGuestNames(e.target.value)}
             />
             <button className="btn btn-primary mt-4" type="submit" disabled={pending}>
-              Create guests
+              Stofna gesti
             </button>
           </form>
 
@@ -244,13 +262,10 @@ export function AdminClient({ user }: { user: User }) {
                   className="btn btn-ghost"
                   type="button"
                   onClick={() =>
-                    copyText(
-                      "guest sheet",
-                      `Name\tUsername\tCode\n${guestSheet}`,
-                    )
+                    copyText("gestalista", `Nafn\tNotandanafn\tKóði\n${guestSheet}`)
                   }
                 >
-                  Copy handout sheet
+                  Afrita handútlista
                 </button>
               </div>
               <ul className="mt-4 max-h-80 space-y-3 overflow-auto">
@@ -263,29 +278,30 @@ export function AdminClient({ user }: { user: User }) {
                       <p className="font-display text-lg">{g.display_name}</p>
                       <p className="text-sm text-smoke">
                         {g.username} ·{" "}
-                        <span className="text-amber-soft">{g.pin}</span>
+                        <span className="text-amber-soft">
+                          {knownPins[g.id] ?? "kóði falinn — endurnýjaðu"}
+                        </span>
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button
-                        className="btn btn-ghost"
-                        type="button"
-                        onClick={() =>
-                          copyText(
-                            g.display_name,
-                            `${g.username} / ${g.pin}`,
-                          )
-                        }
-                      >
-                        Copy
-                      </button>
+                      {knownPins[g.id] ? (
+                        <button
+                          className="btn btn-ghost"
+                          type="button"
+                          onClick={() =>
+                            copyText(g.display_name, `${g.username} / ${knownPins[g.id]}`)
+                          }
+                        >
+                          Afrita
+                        </button>
+                      ) : null}
                       <button
                         className="btn btn-ghost"
                         type="button"
                         disabled={pending}
                         onClick={() => regenerate(g.id)}
                       >
-                        New code
+                        Nýr kóði
                       </button>
                     </div>
                   </li>
@@ -293,31 +309,29 @@ export function AdminClient({ user }: { user: User }) {
               </ul>
             </>
           ) : (
-            <p className="mt-4 text-sm text-smoke">No guests yet.</p>
+            <p className="mt-4 text-sm text-smoke">Engir gestir enn.</p>
           )}
         </section>
 
         <section className="panel p-6 sm:p-8">
-          <h2 className="font-display text-2xl">New bottle / round</h2>
+          <h2 className="font-display text-2xl">Ný flaska / umferð</h2>
           <p className="mt-2 text-sm text-smoke">
-            Store the real bottle here. You get a direct reveal link for this pour
-            alone.
+            Vistaðu raunverulegu flöskuna hér. Þú færð beinan afhjúpunartengil fyrir þessa
+            hellingu — aðeins þú sem gestgjafi getur opnað hann.
           </p>
           <form className="mt-4 space-y-3" onSubmit={createRound}>
             <label className="block text-sm text-smoke">
-              Round title
+              Titill umferðar
               <input
                 className="field mt-2"
                 value={roundForm.title}
-                onChange={(e) =>
-                  setRoundForm((f) => ({ ...f, title: e.target.value }))
-                }
+                onChange={(e) => setRoundForm((f) => ({ ...f, title: e.target.value }))}
                 required
-                placeholder="Pour 1"
+                placeholder="Helling 1"
               />
             </label>
             <label className="block text-sm text-smoke">
-              True distillery
+              Raunverulegt destillerí
               <input
                 className="field mt-2"
                 value={roundForm.true_distillery}
@@ -329,7 +343,7 @@ export function AdminClient({ user }: { user: User }) {
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-sm text-smoke">
-                True age
+                Raunverulegur aldur
                 <input
                   className="field mt-2"
                   value={roundForm.true_age}
@@ -340,15 +354,12 @@ export function AdminClient({ user }: { user: User }) {
                 />
               </label>
               <label className="block text-sm text-smoke">
-                True strength
+                Raunverulegur styrkur
                 <input
                   className="field mt-2"
                   value={roundForm.true_strength}
                   onChange={(e) =>
-                    setRoundForm((f) => ({
-                      ...f,
-                      true_strength: e.target.value,
-                    }))
+                    setRoundForm((f) => ({ ...f, true_strength: e.target.value }))
                   }
                   required
                 />
@@ -362,23 +373,23 @@ export function AdminClient({ user }: { user: User }) {
                   setRoundForm((f) => ({ ...f, activate: e.target.checked }))
                 }
               />
-              Make this the active pour
+              Gera þetta að virkri hellingu
             </label>
             <button className="btn btn-primary" type="submit" disabled={pending}>
-              Create round
+              Stofna umferð
             </button>
           </form>
         </section>
       </div>
 
       <section className="panel mx-auto mt-8 max-w-5xl p-6 sm:p-8">
-        <h2 className="font-display text-2xl">Rounds & reveal links</h2>
+        <h2 className="font-display text-2xl">Umferðir og afhjúpunartenglar</h2>
         <p className="mt-2 text-sm text-smoke">
-          Open or copy a bottle&apos;s link whenever you want to unveil that pour —
-          not only at the end of the night.
+          Opnaðu eða afritaðu tengil flösku hvenær sem er — ekki aðeins í lok næturinnar.
+          Tengillinn krefst innskráningar gestgjafa.
         </p>
         {rounds.length === 0 ? (
-          <p className="mt-4 text-sm text-smoke">No rounds yet.</p>
+          <p className="mt-4 text-sm text-smoke">Engar umferðir enn.</p>
         ) : (
           <ul className="mt-5 space-y-4">
             {rounds.map((r) => {
@@ -394,12 +405,12 @@ export function AdminClient({ user }: { user: User }) {
                         {r.title}
                         {r.is_active ? (
                           <span className="ml-2 text-xs uppercase tracking-wider text-amber">
-                            active
+                            virk
                           </span>
                         ) : null}
                         {r.bottle_revealed_at ? (
                           <span className="ml-2 text-xs uppercase tracking-wider text-amber-soft">
-                            revealed
+                            afhjúpað
                           </span>
                         ) : null}
                       </p>
@@ -412,12 +423,17 @@ export function AdminClient({ user }: { user: User }) {
                       <button
                         className="btn btn-ghost"
                         type="button"
-                        onClick={() => copyText(`reveal ${r.title}`, link)}
+                        onClick={() => copyText(`afhjúpun ${r.title}`, link)}
                       >
-                        Copy reveal link
+                        Afrita afhjúpunartengil
                       </button>
-                      <a className="btn btn-ghost" href={link} target="_blank" rel="noreferrer">
-                        Open reveal
+                      <a
+                        className="btn btn-ghost"
+                        href={link}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Opna afhjúpun
                       </a>
                       {!r.is_active ? (
                         <button
@@ -425,7 +441,7 @@ export function AdminClient({ user }: { user: User }) {
                           type="button"
                           onClick={() => activateRound(r.id)}
                         >
-                          Activate
+                          Virkja
                         </button>
                       ) : null}
                       {!r.bottle_revealed_at ? (
@@ -434,7 +450,7 @@ export function AdminClient({ user }: { user: User }) {
                           type="button"
                           onClick={() => revealFromAdmin(r.id)}
                         >
-                          Reveal now
+                          Afhjúpa núna
                         </button>
                       ) : null}
                     </div>
@@ -449,10 +465,10 @@ export function AdminClient({ user }: { user: User }) {
       <section className="panel mx-auto mt-8 max-w-5xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl">Night scores</h2>
+            <h2 className="font-display text-2xl">Stig næturinnar</h2>
             <p className="mt-2 text-sm text-smoke">
-              Separate from bottle reveals. Guests only see the leaderboard after you
-              unveil scores.
+              Aðskilið frá afhjúpun flösku. Gestir sjá stigatöfluna aðeins eftir að þú
+              afhjúpar stig.
             </p>
           </div>
           {!scoresRevealed ? (
@@ -462,10 +478,10 @@ export function AdminClient({ user }: { user: User }) {
               disabled={pending}
               onClick={revealScores}
             >
-              Reveal night leaderboard
+              Afhjúpa stigatöflu næturinnar
             </button>
           ) : (
-            <span className="text-sm text-amber-soft">Scores are public</span>
+            <span className="text-sm text-amber-soft">Stig eru opin</span>
           )}
         </div>
         {board.length > 0 ? (
@@ -478,7 +494,7 @@ export function AdminClient({ user }: { user: User }) {
                 <span>
                   {i + 1}. {row.display_name}
                   {!scoresRevealed ? (
-                    <span className="ml-2 text-xs text-smoke">(host preview)</span>
+                    <span className="ml-2 text-xs text-smoke">(forsýn gestgjafa)</span>
                   ) : null}
                 </span>
                 <span className="font-display text-xl text-amber-soft">{row.total}</span>
@@ -487,7 +503,7 @@ export function AdminClient({ user }: { user: User }) {
           </ol>
         ) : (
           <p className="mt-4 text-sm text-smoke">
-            Scores appear here once bottles are revealed and guests have submitted.
+            Stig birtast hér þegar flöskur hafa verið afhjúpaðar og gestir hafa sent inn.
           </p>
         )}
       </section>
