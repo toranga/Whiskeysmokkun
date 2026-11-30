@@ -34,6 +34,17 @@ if (!me.ok) {
 }
 console.log("OK: bot identity", me.body.username, me.body.id);
 
+const app = await api("/oauth2/applications/@me");
+if (app.ok) {
+  const clientId = app.body.id;
+  const invite = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=0&scope=bot%20applications.commands`;
+  console.log("OK: application id", clientId);
+  console.log("INVITE:", invite);
+} else {
+  console.warn("WARN: could not read application id", app.status);
+}
+
+
 if (!GUILD) {
   console.warn("WARN: no guild id — skipping guild checks");
   process.exit(0);
