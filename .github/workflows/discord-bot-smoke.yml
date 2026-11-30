@@ -1,0 +1,23 @@
+name: Discord bot smoke
+
+on:
+  push:
+    branches: [cursor/discord-tasting-reminders-d99f]
+    paths:
+      - scripts/discord-bot-smoke.mjs
+      - .github/workflows/discord-bot-smoke.yml
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Probe Discord bot token + guild
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          VITE_DISCORD_GUILD_ID: ${{ secrets.VITE_DISCORD_GUILD_ID }}
+        run: node scripts/discord-bot-smoke.mjs
