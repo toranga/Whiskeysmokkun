@@ -1,13 +1,18 @@
 import { createSession, needsSetup } from "@/lib/auth";
+import { bootstrapConfigured, verifyBootstrapSecret } from "@/lib/bootstrap";
 import { sql } from "@/lib/db";
 import { hashPin } from "@/lib/pins";
-import { allowAttempt } from "@/lib/rate-limit";
+import { allowAttemptPersistent } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const needs = await needsSetup();
   return Response.json(
-    { needs_setup: await needsSetup() },
+    {
+      needs_setup: needs,
+      bootstrap_configured: bootstrapConfigured(),
+    },
     { headers: { "cache-control": "private, no-store" } },
   );
 }
@@ -20,7 +25,16 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!allowAttempt("setup:create-host", 5, 15 * 60 * 1000)) {
+  if (!bootstrapConfigured()) {
+    return Response.json(
+      { error: "bootstrap not configured" },
+      { status: 503, headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const clientKey = forwarded || "local";
+  if (!(await allowAttemptPersistent(`setup:${clientKey}`, 3, 60 * 60 * 1000))) {
     return Response.json(
       { error: "too many attempts" },
       { status: 429, headers: { "cache-control": "private, no-store" } },
@@ -31,7 +45,15 @@ export async function POST(request: Request) {
     username?: string;
     display_name?: string;
     pin?: string;
+    bootstrap_secret?: string;
   } | null;
+
+  if (!verifyBootstrapSecret(body?.bootstrap_secret?.trim() ?? "")) {
+    return Response.json(
+      { error: "invalid bootstrap secret" },
+      { status: 403, headers: { "cache-control": "private, no-store" } },
+    );
+  }
 
   const username = body?.username?.trim() ?? "";
   const displayName = body?.display_name?.trim() || username;

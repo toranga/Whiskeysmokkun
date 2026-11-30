@@ -9,16 +9,21 @@ export function LoginForm() {
   const next = search.get("next");
 
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
+  const [bootstrapConfigured, setBootstrapConfigured] = useState(false);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [pin, setPin] = useState("");
+  const [bootstrapSecret, setBootstrapSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
     void fetch("/api/setup")
       .then((r) => r.json())
-      .then((d) => setNeedsSetup(Boolean(d.needs_setup)))
+      .then((d) => {
+        setNeedsSetup(Boolean(d.needs_setup));
+        setBootstrapConfigured(Boolean(d.bootstrap_configured));
+      })
       .catch(() => setNeedsSetup(false));
   }, []);
 
@@ -49,7 +54,11 @@ export function LoginForm() {
         return;
       }
       if (!res.ok) {
-        setError(data.error === "invalid credentials" ? "Rangur aðgangur" : data.error || "Innskráning mistókst");
+        setError(
+          data.error === "invalid credentials"
+            ? "Rangur aðgangur"
+            : data.error || "Innskráning mistókst",
+        );
         return;
       }
       goAfterAuth(data.user?.role);
@@ -72,15 +81,20 @@ export function LoginForm() {
           username,
           display_name: displayName || username,
           pin,
+          bootstrap_secret: bootstrapSecret,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(
-          data.error === "host code must be at least 8 characters"
-            ? "Aðgangskóði gestgjafa þarf að vera a.m.k. 8 stafir"
-            : data.error || "Uppsetning mistókst",
-        );
+        const map: Record<string, string> = {
+          "host code must be at least 8 characters":
+            "Aðgangskóði gestgjafa þarf að vera a.m.k. 8 stafir",
+          "invalid bootstrap secret": "Rangur uppsetningarlykill",
+          "bootstrap not configured":
+            "Uppsetningarlykill er ekki stilltur á þjóninum",
+          "too many attempts": "Of margar tilraunir — reyndu síðar",
+        };
+        setError(map[data.error] || data.error || "Uppsetning mistókst");
         return;
       }
       goAfterAuth("superuser");
@@ -100,14 +114,39 @@ export function LoginForm() {
   }
 
   if (needsSetup) {
+    if (!bootstrapConfigured) {
+      return (
+        <div className="panel rise-in-delay-2 w-full max-w-md p-6 sm:p-8">
+          <p className="mb-2 text-sm uppercase tracking-[0.2em] text-amber-soft/80">
+            Fyrsta uppsetning
+          </p>
+          <p className="text-sm text-smoke">
+            Gestgjafi er ekki til enn, og uppsetningarlykill er ekki stilltur.
+            Stilltu BOOTSTRAP_SECRET á þjóninum áður en fyrsti gestgjafi er stofnaður.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <form onSubmit={onSetup} className="panel rise-in-delay-2 w-full max-w-md p-6 sm:p-8">
         <p className="mb-2 text-sm uppercase tracking-[0.2em] text-amber-soft/80">
           Fyrsta uppsetning
         </p>
         <p className="mb-5 text-sm text-smoke">
-          Enginn gestgjafi er til enn. Búðu til aðganginn þinn — enginn sjálfgefinn lykill.
+          Stofnaðu gestgjafa með uppsetningarlykli. Án hans getur enginn tekið borðið.
         </p>
+        <label className="mb-4 block text-sm text-smoke">
+          Uppsetningarlykill
+          <input
+            className="field mt-2"
+            type="password"
+            autoComplete="off"
+            value={bootstrapSecret}
+            onChange={(e) => setBootstrapSecret(e.target.value)}
+            required
+          />
+        </label>
         <label className="mb-4 block text-sm text-smoke">
           Notandanafn
           <input

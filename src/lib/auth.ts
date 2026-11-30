@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { sql } from "./db";
 import { verifyPin } from "./pins";
-import { allowAttempt } from "./rate-limit";
+import { allowAttemptPersistent } from "./rate-limit";
 import type { Role, SessionUser } from "./types";
 
 const COOKIE = "ws_session";
@@ -124,10 +124,11 @@ export async function loginWithPin(
   pin: string,
   clientKey = "anon",
 ): Promise<SessionUser | null> {
-  const key = `login:${clientKey}:${username.trim().toLowerCase()}`;
-  if (!allowAttempt(key, 8, 15 * 60 * 1000)) {
-    return null;
-  }
+  const userKey = `login:${clientKey}:${username.trim().toLowerCase()}`;
+  const ipKey = `login-ip:${clientKey}`;
+  const windowMs = 15 * 60 * 1000;
+  if (!(await allowAttemptPersistent(userKey, 5, windowMs))) return null;
+  if (!(await allowAttemptPersistent(ipKey, 30, windowMs))) return null;
 
   const rows = await sql<{
     id: number;

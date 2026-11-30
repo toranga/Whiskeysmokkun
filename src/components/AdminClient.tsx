@@ -240,8 +240,8 @@ export function AdminClient({ user }: { user: User }) {
           <h2 className="font-display text-2xl">Gestir og aðgangskóðar</h2>
           <p className="mt-2 text-sm text-smoke">
             Bættu við nöfnum (eitt í línu). Hver fær stuttan kóða eins og{" "}
-            <span className="text-amber-soft">glod-eik</span>. Kóðar eru aðeins sýndir við
-            stofnun eða endurnýjun.
+            <span className="text-amber-soft">glod-eik-frost-47</span>. Kóðar eru aðeins
+            sýndir við stofnun eða endurnýjun.
           </p>
           <form className="mt-4" onSubmit={createGuests}>
             <textarea

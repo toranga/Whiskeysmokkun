@@ -15,9 +15,18 @@ Opnaðu [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 ## Fyrsta uppsetning
 
-Enginn sjálfgefinn gestgjafi. Fyrsta heimsókn býður upp á að stofna gestgjafa (notandanafn + aðgangskóði a.m.k. 8 stafir).
+Enginn sjálfgefinn gestgjafi. Fyrsta heimsókn stofnar gestgjafa **aðeins** með `BOOTSTRAP_SECRET`.
 
-Í birtingu þarf `SESSION_SECRET` (a.m.k. 16 stafir).
+Secrets (a.m.k. 16 stafir hvor):
+
+- `SESSION_SECRET` — undirritar lotukökur
+- `BOOTSTRAP_SECRET` — nauðsynlegt til að stofna fyrsta gestgjafa
+
+Local dæmi:
+
+```bash
+BOOTSTRAP_SECRET='local-bootstrap-at-least-16' env -u DATABASE_URL npm run dev
+```
 
 ## Flæði gestgjafa
 

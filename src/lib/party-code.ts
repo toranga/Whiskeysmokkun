@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 
-/** Stutt, auðlesin jólaleg / viskíleg orð fyrir aðgangskóða. */
+/** Stutt, auðlesin jólaleg / viskíleg orð — stærra mengi fyrir meiri óreiðu. */
 const WORDS = [
   "eik",
   "torf",
@@ -23,7 +23,7 @@ const WORDS = [
   "tunna",
   "kork",
   "gull",
-  "gleði",
+  "gledi",
   "kanill",
   "tof",
   "lyng",
@@ -37,18 +37,46 @@ const WORDS = [
   "peat",
   "holly",
   "amber",
+  "birki",
+  "mosi",
+  "fjara",
+  "vindur",
+  "eldfjall",
+  "hraun",
+  "skjól",
+  "tjorn",
+  "foss",
+  "brekka",
+  "nes",
+  "hofn",
+  "baka",
+  "reipi",
+  "lantern",
+  "ember",
+  "clove",
+  "nutmeg",
+  "barrel",
+  "velvet",
+  "copper",
+  "heather",
+  "ridge",
+  "candle",
+  "wreath",
 ] as const;
 
 function pick(): string {
   return WORDS[randomInt(WORDS.length)]!;
 }
 
-/** t.d. glod-eik — auðvelt að lesa upphátt. */
+/**
+ * Þrjú orð + tvítala, t.d. glod-eik-frost-47.
+ * Enn auðvelt að lesa upphátt, en með mun meiri óreiðu en tvö orð.
+ */
 export function generatePartyCode(): string {
-  const a = pick();
-  let b = pick();
-  for (let i = 0; i < 5 && a === b; i++) b = pick();
-  return `${a}-${b}`;
+  const parts = new Set<string>();
+  while (parts.size < 3) parts.add(pick());
+  const digits = String(randomInt(10, 100));
+  return `${[...parts].join("-")}-${digits}`;
 }
 
 export function slugUsername(displayName: string, attempt = 0): string {
