@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { LIVE_DATES, LIVE_HOST_PASSWORD } from "./constants";
+import {
+  discordLoginEnabled,
+  signOutDiscord,
+  startDiscordLogin,
+  tryCompleteDiscordLogin,
+} from "./discordAuth";
 import { generatePassword, newId } from "./passwords";
+import {
+  formatDiscordNudge,
+  missingTasters,
+  tastingDate,
+} from "./reminders";
 import { scoreReview } from "./scoring";
 import {
   createStore,
@@ -49,6 +60,7 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [discordBusy, setDiscordBusy] = useState(false);
 
   useEffect(() => store.subscribe(setBundle), []);
 
@@ -82,6 +94,40 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
     }
   }, [bundle, session]);
 
+  // Finish Discord OAuth after redirect (or restore linked Discord session)
+  useEffect(() => {
+    if (!discordLoginEnabled()) return;
+    if (session) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        setDiscordBusy(true);
+        const member = await tryCompleteDiscordLogin(
+          store.getBundle(),
+          forcedNight,
+          save,
+        );
+        if (cancelled || !member) return;
+        const s: Session = {
+          memberId: member.id,
+          nightId: forcedNight,
+        };
+        writeSession(s);
+        setSession(s);
+        setLoginError("");
+      } catch (err) {
+        if (!cancelled) {
+          setLoginError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (!cancelled) setDiscordBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [forcedNight]);
+
   const login = () => {
     setLoginError("");
     const m = night.members.find(
@@ -99,9 +145,21 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
     setPassword("");
   };
 
+  const loginWithDiscord = async () => {
+    setLoginError("");
+    setDiscordBusy(true);
+    try {
+      await startDiscordLogin(forcedNight);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : String(err));
+      setDiscordBusy(false);
+    }
+  };
+
   const logout = () => {
     writeSession(null);
     setSession(null);
+    void signOutDiscord();
   };
 
   if (!me) {
@@ -113,61 +171,89 @@ function AppShell({ forcedNight }: { forcedNight: NightId }) {
               ? "Prufusíða Viskímanna — æfðu gisk og stjórnun áður en Live byrjar."
               : "Desemberdagatal Viskímanna — giskaðu á innihaldið í Drammglasi dagsins."}
           </p>
-          <label>
-            Nafn
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="username"
-            />
-          </label>
-          <label>
-            Lykilorð
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              onKeyDown={(e) => e.key === "Enter" && login()}
-            />
-          </label>
+          {discordLoginEnabled() ? (
+            <>
+              <button
+                type="button"
+                className="btn primary discord-login"
+                disabled={discordBusy}
+                onClick={() => void loginWithDiscord()}
+              >
+                {discordBusy ? "Athuga Discord…" : "Skrá inn með Discord"}
+              </button>
+              <p className="hint">
+                Aðgangur er bundinn Discord-server Viskímanna — ekkert
+                lykilorð þarf.
+              </p>
+            </>
+          ) : (
+            <p className="hint">
+              Discord-innskráning virkjast þegar{" "}
+              <code>VITE_DISCORD_GUILD_ID</code> er sett og Discord provider er
+              virkur í Supabase Auth.
+            </p>
+          )}
           {loginError && <p className="error">{loginError}</p>}
-          <button type="button" className="btn primary" onClick={login}>
-            Skrá inn
-          </button>
+          <details className="password-fallback">
+            <summary>Stjórnandi / lykilorð</summary>
+            <label>
+              Nafn
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="username"
+              />
+            </label>
+            <label>
+              Lykilorð
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                onKeyDown={(e) => e.key === "Enter" && login()}
+              />
+            </label>
+            <button type="button" className="btn" onClick={login}>
+              Skrá inn með lykilorði
+            </button>
+            {night.members.length === 0 && (
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  const host = {
+                    id: newId(),
+                    name: name.trim() || "Stjóri",
+                    password:
+                      night.id === "live"
+                        ? LIVE_HOST_PASSWORD
+                        : password.trim() || generatePassword(),
+                    isSuperuser: true,
+                  };
+                  const next = updateNight(bundle, night.id, (n) => ({
+                    ...n,
+                    members: [host],
+                  }));
+                  await save(next);
+                  const s = {
+                    memberId: host.id,
+                    nightId: bundle.currentNight,
+                  };
+                  writeSession(s);
+                  setSession(s);
+                  setPassword(host.password);
+                }}
+              >
+                Stofna stjóra fyrir þetta umhverfi
+              </button>
+            )}
+          </details>
           {forcedNight === "prufa" && (
             <p className="hint">
               Live-síða:{" "}
               <a href={`${import.meta.env.BASE_URL}`}>opna Live</a>
             </p>
-          )}
-          {night.members.length === 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={async () => {
-                const host = {
-                  id: newId(),
-                  name: name.trim() || "Stjóri",
-                  password:
-                    night.id === "live"
-                      ? LIVE_HOST_PASSWORD
-                      : password.trim() || generatePassword(),
-                  isSuperuser: true,
-                };
-                const next = updateNight(bundle, night.id, (n) => ({
-                  ...n,
-                  members: [host],
-                }));
-                await save(next);
-                const s = { memberId: host.id, nightId: bundle.currentNight };
-                writeSession(s);
-                setSession(s);
-                setPassword(host.password);
-              }}
-            >
-              Stofna stjóra fyrir þetta umhverfi
-            </button>
           )}
         </section>
       </Shell>
@@ -575,6 +661,14 @@ function Stjorna({
 }) {
   const night = nightOf(bundle);
   const [newName, setNewName] = useState("");
+  const [nudgeStatus, setNudgeStatus] = useState("");
+  const activeTasting = tastingDate(night);
+  const missing =
+    activeTasting == null ? [] : missingTasters(night, activeTasting);
+  const reminders = night.discordReminders ?? {
+    enabled: false,
+    hour: 18,
+  };
 
   const addMember = async () => {
     const n = newName.trim();
@@ -631,6 +725,81 @@ function Stjorna({
     );
   };
 
+  const setDiscordId = async (id: string, discordId: string) => {
+    const cleaned = discordId.replace(/\D/g, "");
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: n.members.map((m) =>
+          m.id === id
+            ? { ...m, discordId: cleaned || undefined }
+            : m,
+        ),
+      })),
+    );
+  };
+
+  const setSuperuser = async (id: string, isSuperuser: boolean) => {
+    if (!isSuperuser) {
+      const hosts = night.members.filter((m) => m.isSuperuser);
+      if (hosts.length <= 1 && hosts[0]?.id === id) {
+        setNudgeStatus("Verður að vera a.m.k. einn stjóri.");
+        return;
+      }
+    }
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        members: n.members.map((m) =>
+          m.id === id ? { ...m, isSuperuser } : m,
+        ),
+      })),
+    );
+  };
+
+  const setReminders = async (patch: Partial<typeof reminders>) => {
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        discordReminders: { ...reminders, ...patch },
+      })),
+    );
+  };
+
+  const requestNudge = async () => {
+    if (activeTasting == null) {
+      setNudgeStatus("Enginn virkur dagur.");
+      return;
+    }
+    if (missing.length === 0) {
+      setNudgeStatus("Allir hafa skráð smakk.");
+      return;
+    }
+    await onSave(
+      updateNight(bundle, night.id, (n) => ({
+        ...n,
+        discordNudge: {
+          requestedAt: new Date().toISOString(),
+          date: activeTasting,
+        },
+      })),
+    );
+    setNudgeStatus(
+      "Áminning sett í bið — botinn sendir DM innan ~10 mín (ef DISCORD_BOT_TOKEN er stillt).",
+    );
+  };
+
+  const copyNudge = async () => {
+    if (activeTasting == null || missing.length === 0) return;
+    const text = formatDiscordNudge(night.id, activeTasting, missing);
+    try {
+      await navigator.clipboard.writeText(text);
+      setNudgeStatus("Discord-skilaboð afrituð.");
+    } catch {
+      setNudgeStatus(text);
+    }
+  };
+
   return (
     <section className="stack">
       <h2 className="h2">Stjórnborð</h2>
@@ -674,6 +843,40 @@ function Stjorna({
       )}
 
       <h3>Meðlimir</h3>
+      <p className="hint">
+        Listinn er meðlimir <em>dagatalsins</em>, ekki sjálfkrafa allur Discord
+        serverinn. Á Prufu eru Anna/Björn/… dæmigögn. Discord-notendur bætast
+        við þegar þeir skrá sig inn, eða þegar þú sækir server-listann hér
+        fyrir neðan (bot worker, ~10 mín / Run workflow).
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={async () => {
+            await onSave(
+              updateNight(bundle, night.id, (n) => ({
+                ...n,
+                discordMemberSync: {
+                  requestedAt: new Date().toISOString(),
+                },
+              })),
+            );
+            setNudgeStatus(
+              "Discord-listi settur í bið — bot sækir meðlimi innan ~10 mín (þarf Server Members Intent + DISCORD_BOT_TOKEN). Eða keyrðu Actions → Discord tasting reminders (mode: sync).",
+            );
+          }}
+        >
+          Sækja meðlimi af Discord-server
+        </button>
+      </div>
+      {night.discordMemberSync && (
+        <p className="hint">
+          Bið eftir sync frá{" "}
+          {new Date(night.discordMemberSync.requestedAt).toLocaleString("is-IS")}
+          .
+        </p>
+      )}
       <div className="row">
         <input
           placeholder="Nafn"
@@ -684,28 +887,154 @@ function Stjorna({
           Bæta við + lykilorð
         </button>
       </div>
+      <p className="hint">
+        Til að gera Discord-notanda að stjóra: smelltu{" "}
+        <strong>Gerðu að stjóra</strong>, eða settu Discord ID á núverandi
+        stjóra.
+      </p>
       <ul className="member-list">
         {night.members.map((m) => (
-          <li key={m.id}>
-            <div>
+          <li key={m.id} className="member-row">
+            <div className="member-main">
               <strong>
                 {m.name}
                 {m.isSuperuser ? " (stjóri)" : ""}
               </strong>
               <code>{m.password}</code>
+              <label className="discord-id">
+                Discord ID
+                <input
+                  inputMode="numeric"
+                  placeholder="t.d. 123456789012345678"
+                  defaultValue={m.discordId ?? ""}
+                  key={`${m.id}-${m.discordId ?? ""}`}
+                  onBlur={(e) => {
+                    const next = e.target.value.replace(/\D/g, "");
+                    if (next === (m.discordId ?? "")) return;
+                    void setDiscordId(m.id, next);
+                  }}
+                />
+              </label>
             </div>
-            {!m.isSuperuser && (
-              <button
-                type="button"
-                className="linkish"
-                onClick={() => regenPassword(m.id)}
-              >
-                Nýtt lykilorð
-              </button>
-            )}
+            <div className="member-actions">
+              {m.isSuperuser ? (
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => void setSuperuser(m.id, false)}
+                >
+                  Fjarlægja stjóra
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => void setSuperuser(m.id, true)}
+                >
+                  Gerðu að stjóra
+                </button>
+              )}
+              {!m.isSuperuser && (
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => regenPassword(m.id)}
+                >
+                  Nýtt lykilorð
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
+
+      <h3>Discord áminningar (bot DM)</h3>
+      <p className="hint">
+        Botinn sendir einkaskilaboð til þeirra sem hafa ekki skráð smakk.
+        Settu Discord ID á hvern meðlim (Discord → Settings → Advanced →
+        Developer Mode → hægri smelltu á notanda → Copy User ID). Botinn þarf
+        að vera á sama server og meðlimirnir, og þeir þurfa að leyfa DM frá
+        server-meðlimum. Repo secret: <code>DISCORD_BOT_TOKEN</code>.
+      </p>
+      {activeTasting == null ? (
+        <p className="lede">Enginn virkur/opinn dagur.</p>
+      ) : (
+        <>
+          <p className="lede">
+            Dagur {activeTasting}:{" "}
+            {missing.length === 0
+              ? "allir hafa skráð smakk."
+              : `${missing.length} án smakks.`}
+          </p>
+          {missing.length > 0 && (
+            <ul className="missing-list">
+              {missing.map((m) => (
+                <li key={m.id}>
+                  {m.name}
+                  {m.discordId ? (
+                    <span className="ok-tag">Discord</span>
+                  ) : (
+                    <span className="warn-tag">vantar Discord ID</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => void requestNudge()}
+              disabled={missing.length === 0}
+            >
+              Senda Discord áminningu núna
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void copyNudge()}
+              disabled={missing.length === 0}
+            >
+              Afrita skilaboð
+            </button>
+          </div>
+          {night.discordNudge && (
+            <p className="hint">
+              Biðáminning frá{" "}
+              {new Date(night.discordNudge.requestedAt).toLocaleString("is-IS")}{" "}
+              (dagur {night.discordNudge.date}).
+            </p>
+          )}
+          {nudgeStatus && <p className="hint">{nudgeStatus}</p>}
+        </>
+      )}
+
+      <div className="form-grid reminder-grid">
+        <label className="check full">
+          <input
+            type="checkbox"
+            checked={reminders.enabled}
+            onChange={(e) => void setReminders({ enabled: e.target.checked })}
+          />
+          Sjálfvirk Discord áminning daglega
+        </label>
+        <label>
+          Klukkustund (Ísland)
+          <select
+            value={reminders.hour}
+            onChange={(e) =>
+              void setReminders({ hour: Number(e.target.value) })
+            }
+            disabled={!reminders.enabled}
+          >
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {String(h).padStart(2, "0")}:00
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <h3>Dagar / Drammglös</h3>
       {night.days.map((day) => (

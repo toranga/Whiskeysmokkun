@@ -1,0 +1,33 @@
+name: Discord remind now
+
+# One-shot / branch runner until the scheduled workflow is on main.
+on:
+  push:
+    branches: [cursor/discord-tasting-reminders-d99f]
+    paths:
+      - scripts/discord-remind.mjs
+      - .github/workflows/discord-remind-now.yml
+      - .github/workflows/discord-process.trigger
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto | nudge | sync | all"
+        required: false
+        default: "all"
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Process Discord sync + nudges
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_DISCORD_GUILD_ID: ${{ secrets.VITE_DISCORD_GUILD_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_REMIND_MODE: ${{ github.event.inputs.mode || 'all' }}
+        run: node scripts/discord-remind.mjs
